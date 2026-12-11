@@ -2,6 +2,7 @@
 namespace Eshoplogistic\Delivery\Helpers;
 
 use Bitrix\Main\Config\Option;
+use Bitrix\Main\Data\Cache;
 use Bitrix\Main\Localization\Loc;
 use DateTime;
 use Eshoplogistic\Delivery\Api\Tariffs;
@@ -77,6 +78,88 @@ class ExportFileds {
         return $values;
     }
 
+    public static function pecomSenderDocuments(bool $includeSavedCode = false): array
+    {
+        $choices = Loc::getMessage('ESHOP_LOGISTIC_HELPERS_PECOM_SENDER_DOCUMENTS');
+        $saved = $includeSavedCode ? Option::get(Config::MODULE_ID, 'sender-identity-type-pecom') : self::pecomSenderDocument();
+        $legacy = Loc::getMessage('ESHOP_LOGISTIC_HELPERS_EXPORT_PECOM_1');
+        if (isset($legacy[$saved])) {
+            $choices[$saved] = $legacy[$saved];
+        }
+        return $choices;
+    }
+
+    private static function pecomSenderDocument(): string
+    {
+        $saved = Option::get(Config::MODULE_ID, 'sender-identity-type-pecom', 'passport');
+        $documentTypes = ['10' => 'passport', '3' => 'driving_licence', '5' => 'foreign_passport'];
+        return $documentTypes[$saved] ?? $saved;
+    }
+
+    public static function integralVariants(): array
+    {
+        $variants = [];
+        foreach (['sdek', 'fivepost', 'yandex', 'postrf'] as $carrier) {
+            $variants[$carrier] = Loc::getMessage('ESHOP_LOGISTIC_HELPERS_INTEGRAL_' . strtoupper($carrier));
+        }
+        return $variants;
+    }
+
+    public static function dellineReceiverForms(): array
+    {
+        $forms = [0 => Loc::getMessage('ESHOP_LOGISTIC_HELPERS_SELECT_NONE')];
+        $saved = Option::get(Config::MODULE_ID, 'receiver-type-delline');
+        $fallback = ctype_digit($saved) && $saved !== '0' ? [$saved => $saved] : [];
+        $cache = Cache::createInstance();
+        if ($cache->initCache(3600, 'delline-receiver-forms', '/eshoplogistic')) {
+            return $forms + $cache->getVars() + $fallback;
+        }
+        if ($cache->startDataCache()) {
+            $response = (new Client('service/opf'))->request('POST', []);
+            $catalog = $response['data'] ?? null;
+            if (!is_array($catalog)) {
+                $cache->abortDataCache();
+                return $forms + $fallback;
+            }
+            $supported = [];
+            foreach ($catalog as $id => $entry) {
+                if (ctype_digit((string)$id) && !empty($entry['services']['delline']) && isset($entry['name'])) {
+                    $supported[$id] = $entry['name'];
+                }
+            }
+            $cache->endDataCache($supported);
+            $forms += $supported;
+        }
+        return $forms + $fallback;
+    }
+
+    private static function tariffFields(string $carrier, array $shippingMethods, string $deliveryType): array
+    {
+        $tariff = $shippingMethods['terminal_tarrif'] ?? [];
+        // Old orders store the chosen tariff under terminal_tarrif for both delivery types.
+        if (empty($tariff['code'])) {
+            $tariff = $shippingMethods[$deliveryType]['tariff'] ?? [];
+        }
+        $code = $tariff['code'] ?? '';
+        if ($code !== '') {
+            return [
+                'tariffView||readonly||' . Loc::getMessage('ESHOP_LOGISTIC_HELPERS_TARIFF') => $tariff['name'] ?? $code,
+                'tariff||hidden' => $code,
+            ];
+        }
+
+        $response = Tariffs::sendExport($carrier);
+        return ['tariff||select' => (array)($response['data'] ?? [])];
+    }
+
+    private static function takePaymentFields(string $carrier): array
+    {
+        return [
+            'take_payment||checkbox' => self::isChecked('take-payment-default-' . $carrier) ? 'checked' : '',
+            'delivery-custom-cost||text' => '',
+        ];
+    }
+
     public function sendExportFields($name){
         $result = array();
         if ( $name === 'boxberry' ) {
@@ -91,6 +174,7 @@ class ExportFileds {
         }
         if ( $name === 'sdek' ) {
             $result = array(
+                'receiver' => array('identity' => array('type' => '')),
                 'order'    => array(
                     'type' => '',
                     'combine_places' => array(
@@ -108,6 +192,7 @@ class ExportFileds {
         }
         if ( $name === 'delline' ) {
             $result = array(
+                'receiver' => array('legal' => '', 'type' => ''),
                 'sender'   => array(
                     'requester'    => '',
                     'counterparty' => '',
@@ -181,9 +266,12 @@ class ExportFileds {
         if( $name === 'pecom'){
             $result = array(
                 'sender' => array(
+                    'name' => '',
+                    'last_name' => '',
+                    'patronymic' => '',
                     'identity' => array(
                         'type' => '',
-                        'org_type' => '',
+                        'document_type' => '',
                         'series' => '',
                         'number' => '',
                         'date' => '',
@@ -204,6 +292,8 @@ class ExportFileds {
                         'passport_series' => '',
                         'passport_number' => '',
                         'passport_date_of_issue' => '',
+                        'passport_date_of_birth' => '',
+                        'passport_organization' => '',
                     ),
                     'requisites' => array(
                         'inn' => '',
@@ -322,11 +412,21 @@ class ExportFileds {
             );
         }
 
+        if ($name === 'integral') {
+            $result['delivery'] = ['variant' => ''];
+        }
+        if (Config::isCarrierFeatureEnabled('sender_company', $name)) {
+            $result['sender']['company'] = '';
+        }
+        if (Config::isCarrierFeatureEnabled('take_payment', $name)) {
+            $result['delivery']['take_payment'] = '';
+        }
+
         return $result;
     }
 
 
-    public function exportFields($name , $shippingMethods = array()){
+    public function exportFields($name , $shippingMethods = array(), $deliveryType = ''){
         $result = array();
         if($name === 'boxberry'){
             $result = array(
@@ -339,39 +439,16 @@ class ExportFileds {
             );
         }
         if($name === 'sdek') {
-            $tariffsApi = new Tariffs();
-            $tariffs = $tariffsApi->sendExport($name);
-            $tariffs = $tariffs['data']??'';
-            // calculatehandler.php кладёт выбранный на расчёте тариф в ESHOPLOGISTIC_SHIPPING_METHODS
-            // плоским ключом "terminal_tarrif" (см. $debugArr), а не вложенным ['terminal']['tariff'] -
-            // с последним $savedTariff был всегда null, и селект тарифа откатывался на первый пункт
-            // из API вместо реально рассчитанного (например, СДЭК показывал "документы дверь-дверь"
-            // вместо выбранного покупателем "посылка склад-склад").
-            $savedTariff = $shippingMethods['terminal_tarrif'] ?? null;
-            if($savedTariff){
-                $selectedTariffCode = $savedTariff['code'];
-                if(isset($tariffs[$selectedTariffCode])) {
-                    $value[$selectedTariffCode] = $tariffs[$selectedTariffCode];
-                    unset($tariffs[$selectedTariffCode]);
-                    $tariffs = $value + $tariffs;
-                } elseif(empty($tariffs)) {
-                    $tariffs = [$selectedTariffCode => $savedTariff['name'] ?? $selectedTariffCode];
-                }
-            }
             $result = array(
                 'order' => array(
                     'type||select||' . Loc::GetMessage("ADDFIELDS_TYPE_SDEK") => self::moveToFront(Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_EXPORT_SDEK_1"), Option::get(Config::MODULE_ID, 'type-order-sdek')),
                 ),
-                'order[combine_places]' => array(
-                    'apply||checkbox' => self::isChecked('combine-places-apply-sdek') ? 'checked' : '',
-                    'dimensions||text' => Option::get(Config::MODULE_ID, 'combine-places-dimensions-sdek') ?? '',
-                    'weight||text' => Option::get(Config::MODULE_ID, 'combine-places-weight-sdek') ?? ''
+                'receiver[identity]' => array(
+                    'type||select||' . Loc::getMessage('ADDFIELDS_RECEIVER_TYPE') => self::moveToFront(
+                        Loc::getMessage('ESHOP_LOGISTIC_HELPERS_RECEIVER_TYPES'), Option::get(Config::MODULE_ID, 'receiver-type-sdek')
+                    ),
                 ),
-                'delivery' => array(
-                    'tariff||select' => $tariffs,
-                    'take_payment||checkbox' => self::isChecked('take-payment-default-sdek') ? 'checked' : '',
-                    'delivery-custom-cost||text' => '0',
-                )
+                'delivery' => self::tariffFields($name, (array)$shippingMethods, $deliveryType)
             );
         }
         if ( $name === 'delline' ) {
@@ -383,6 +460,14 @@ class ExportFileds {
                 'sender'   => array(
                     'requester||text'    => (Option::get(Config::MODULE_ID, 'sender-uid-delline'))??'',
                     'counterparty||text' => (Option::get(Config::MODULE_ID, 'sender-counter-delline'))??'',
+                ),
+                'receiver' => array(
+                    'legal||select||' . Loc::getMessage('ADDFIELDS_RECEIVER_TYPE') => self::moveToFront(
+                        Loc::getMessage('ESHOP_LOGISTIC_HELPERS_RECEIVER_TYPES'), Option::get(Config::MODULE_ID, 'receiver-legal-delline')
+                    ),
+                    'type||select||' . Loc::getMessage('ADDFIELDS_RECEIVER_OPF') => self::moveToFront(
+                        self::dellineReceiverForms(), Option::get(Config::MODULE_ID, 'receiver-type-delline')
+                    ),
                 ),
                 'sender[counteragent]' => array(
                     'form||select' => self::moveToFront(self::dellineCounteragentForms(), Option::get(Config::MODULE_ID, 'sender-counteragent-from-delline')),
@@ -415,57 +500,31 @@ class ExportFileds {
                     'requester||text||' . Loc::GetMessage("ADDFIELDS_REQUESTER_KIT")    => (Option::get(Config::MODULE_ID, 'sender-uid-kit'))??'',
                 ),
                 'receiver' => array(
-                    'legal||select' => Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_EXPORT_KIT_1"),
-                    'company||text' => '',
+                    'legal||select' => self::moveToFront(Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_EXPORT_KIT_1"), Option::get(Config::MODULE_ID, 'receiver-legal-kit')),
+                    'company||text' => Option::get(Config::MODULE_ID, 'receiver-company-kit'),
                 ),
                 'receiver[requisites]' => array(
-                    'inn||text||' . Loc::GetMessage("ADDFIELDS_INN_KIT") => '',
-                    'kpp||text||' . Loc::GetMessage("ADDFIELDS_KPP_KIT") => '',
-                    'unp||text' => '',
-                    'bin||text' => '',
+                    'inn||text||' . Loc::GetMessage("ADDFIELDS_INN_KIT") => Option::get(Config::MODULE_ID, 'receiver-inn-kit'),
+                    'kpp||text||' . Loc::GetMessage("ADDFIELDS_KPP_KIT") => Option::get(Config::MODULE_ID, 'receiver-kpp-kit'),
+                    'unp||text' => Option::get(Config::MODULE_ID, 'receiver-unp-kit'),
+                    'bin||text' => Option::get(Config::MODULE_ID, 'receiver-bin-kit'),
                 ),
                 'delivery' => array(
-                    'variant||select' => Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_EXPORT_KIT_2"),
+                    'variant||select' => self::moveToFront(Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_EXPORT_KIT_2"), Option::get(Config::MODULE_ID, 'delivery-variant-kit')),
                 ),
                 'delivery[location_from][pick_up_data]' => array(
                     'date||date' => $produce_date,
-                    'time_from||date' => $produce_date,
-                    'time_to||date' => $produce_date,
-                    'comment||text' => '',
+                    'time_from||time' => '',
+                    'time_to||time' => '',
+                    'comment||text' => Option::get(Config::MODULE_ID, 'pickup-comment-kit'),
 
                 )
             );
         }
 
         if ( $name === 'postrf'){
-            $tariffsApi = new Tariffs();
-            $tariffs = $tariffsApi->sendExport($name);
-            $tariffs = $tariffs['data']??'';
-            // Тот же случай, что и для sdek/dpd выше: calculatehandler.php сохраняет выбранный
-            // тариф плоским ключом "terminal_tarrif", а не вложенным ['tariff'].
-            $savedTariff = $shippingMethods['terminal_tarrif'] ?? null;
-            if ( $savedTariff ) {
-                $selectedTariffCode = $savedTariff['code'];
-                if ( isset( $tariffs[ $selectedTariffCode ] ) ) {
-                    $value[ $selectedTariffCode ] = $tariffs[ $selectedTariffCode ];
-                    unset( $tariffs[ $selectedTariffCode ] );
-                    $tariffs = $value + $tariffs;
-                } elseif ( empty( $tariffs ) ) {
-                    $tariffs = [ $selectedTariffCode => $savedTariff['name'] ?? $selectedTariffCode ];
-                }
-            }
-
-            $tariffsResult = array();
-            foreach ($tariffs as $key=>$value){
-                $tariffsResult[$key] = $value;
-            }
-
             $result = array(
-                'delivery' => array(
-                    'tariff||select' => $tariffsResult,
-                    'take_payment||checkbox' => self::isChecked('take-payment-default-postrf') ? 'checked' : '',
-                    'delivery-custom-cost||text' => '0',
-                ),
+                'delivery' => self::tariffFields($name, (array)$shippingMethods, $deliveryType),
                 'delivery[location_to][address]' => array(
                     'index||text' => ''
                 )
@@ -478,18 +537,21 @@ class ExportFileds {
             $produce_date = $date->format('Y-m-d');
 
             $result = array(
-                'sender[identity]'   => array(
-                    // Тип отправителя (юрлицо/ИП/физлицо) — определяет у МС, показывать ли
-                    // поля документа (юрлицо/ИП) или реквизиты организации (физлицо); см.
-                    // ESL_UNLOADING_VISIBILITY_RULES в admin.js.
-                    'org_type||select' => self::moveToFront(Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_ORG_TYPE_PECOM") ?? [], Option::get(Config::MODULE_ID, 'sender-org-type-pecom')),
-                    'type||select||' . Loc::GetMessage("ADDFIELDS_TYPE_PECOM_SENDER")    => self::moveToFront(Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_EXPORT_PECOM_1") ?? [], Option::get(Config::MODULE_ID, 'sender-identity-type-pecom')),
-                    'series||text' => Option::get(Config::MODULE_ID, 'sender-identity-series-pecom') ?? '',
-                    'number||text' => Option::get(Config::MODULE_ID, 'sender-identity-number-pecom') ?? '',
-                    'date||date||' . Loc::GetMessage("ADDFIELDS_DATE_PECOM") => Option::get(Config::MODULE_ID, 'sender-identity-date-pecom') ?? '',
-                    'first_name||text' => Option::get(Config::MODULE_ID, 'sender-identity-first-name-pecom') ?? '',
-                    'last_name||text||' . Loc::GetMessage("ADDFIELDS_LAST_NAME_PECOM_SENDER") => Option::get(Config::MODULE_ID, 'sender-identity-last-name-pecom') ?? '',
-                    'patronymic||text' => Option::get(Config::MODULE_ID, 'sender-identity-patronymic-pecom') ?? '',
+                'sender[identity]' => array(
+                    'type||select||' . Loc::getMessage('ADDFIELDS_PECOM_SENDER_ENTITY') => self::moveToFront(
+                        Loc::getMessage('ESHOP_LOGISTIC_HELPERS_ORG_TYPE_PECOM'), Option::get(Config::MODULE_ID, 'sender-org-type-pecom', '3')
+                    ),
+                    'document_type||select||' . Loc::getMessage('ADDFIELDS_TYPE_PECOM_SENDER') => self::moveToFront(
+                        self::pecomSenderDocuments(), self::pecomSenderDocument()
+                    ),
+                    'series||text' => Option::get(Config::MODULE_ID, 'sender-identity-series-pecom'),
+                    'number||text' => Option::get(Config::MODULE_ID, 'sender-identity-number-pecom'),
+                    'date||date||' . Loc::getMessage('ADDFIELDS_DATE_PECOM') => Option::get(Config::MODULE_ID, 'sender-identity-date-pecom'),
+                ),
+                'sender' => array(
+                    'name||text||' . Loc::getMessage('ADDFIELDS_PECOM_SENDER_FIRST_NAME') => Option::get(Config::MODULE_ID, 'sender-identity-first-name-pecom') ?: Option::get(Config::MODULE_ID, 'sender-name'),
+                    'last_name||text||' . Loc::getMessage('ADDFIELDS_LAST_NAME_PECOM_SENDER') => Option::get(Config::MODULE_ID, 'sender-identity-last-name-pecom'),
+                    'patronymic||text' => Option::get(Config::MODULE_ID, 'sender-identity-patronymic-pecom'),
                 ),
                 'sender[requisites]' => array(
                     'name||text' => Option::get(Config::MODULE_ID, 'sender-requisites-name-pecom') ?? '',
@@ -506,6 +568,8 @@ class ExportFileds {
                     'passport_series||text||' . Loc::GetMessage("ADDFIELDS_PASSPORT_SERIES_PECOM") => '',
                     'passport_number||text||' . Loc::GetMessage("ADDFIELDS_PASSPORT_NUMBER_PECOM") => '',
                     'passport_date_of_issue||date' => '',
+                    'passport_date_of_birth||date||' . Loc::getMessage('ADDFIELDS_PECOM_BIRTH_DATE') => '',
+                    'passport_organization||text||' . Loc::getMessage('ADDFIELDS_PECOM_ISSUER') => '',
                 ),
                 'receiver[requisites]' => array(
                     'inn||text||' . Loc::GetMessage("ADDFIELDS_INN_PECOM_RECEIVER") => '',
@@ -524,7 +588,7 @@ class ExportFileds {
         if ( $name === 'halva' ) {
             $result = array(
                 'order' => array(
-                    'packing||checkbox' => '',
+                    'packing||checkbox' => self::isChecked('order-packing-halva') ? 'checked' : '',
                 )
             );
         }
@@ -560,13 +624,13 @@ class ExportFileds {
                     'receiver||hr' => ''
                 ),
                 'receiver[identity]' => array(
-                    'type||select||' . Loc::GetMessage("ADDFIELDS_TYPE_BAIKAL") => Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_TYPE_BAIKAL_1"),
-                    'passport_series||text||' . Loc::GetMessage("ADDFIELDS_PASSPORT_SERIES_BAIKAL") => '',
-                    'passport_number||text||' . Loc::GetMessage("ADDFIELDS_PASSPORT_NUMBER_BAIKAL") => '',
+                    'type||select||' . Loc::GetMessage("ADDFIELDS_TYPE_BAIKAL") => self::moveToFront(Loc::GetMessage('ESHOP_LOGISTIC_HELPERS_TYPE_BAIKAL_1'), Option::get(Config::MODULE_ID, 'receiver-type-baikal')),
+                    'passport_series||text||' . Loc::GetMessage("ADDFIELDS_PASSPORT_SERIES_BAIKAL") => Option::get(Config::MODULE_ID, 'receiver-passport-series-baikal'),
+                    'passport_number||text||' . Loc::GetMessage("ADDFIELDS_PASSPORT_NUMBER_BAIKAL") => Option::get(Config::MODULE_ID, 'receiver-passport-number-baikal'),
                 ),
                 'receiver[requisites]' => array(
-                    'inn||text' => '',
-                    'kpp||text' => '',
+                    'inn||text' => Option::get(Config::MODULE_ID, 'receiver-inn-baikal'),
+                    'kpp||text' => Option::get(Config::MODULE_ID, 'receiver-kpp-baikal'),
                 ),
                 'hr3' => array(
                     'empty||hr' => ''
@@ -577,8 +641,8 @@ class ExportFileds {
                 ),
                 'delivery[location_from][pick_up_data]' => array(
                     'date||date' => $produce_date,
-                    'time_from||date' => $produce_date,
-                    'time_to||date' => $produce_date,
+                    'time_from||time' => Option::get(Config::MODULE_ID, 'sender-time-from-baikal'),
+                    'time_to||time' => Option::get(Config::MODULE_ID, 'sender-time-to-baikal'),
                     'lift||checkbox' => '',
                     'floor||text' => '',
                     'comment||text' => Option::get(Config::MODULE_ID, 'sender-pickup-comment-baikal') ?? '',
@@ -592,7 +656,7 @@ class ExportFileds {
         if ( $name === 'magnit' ) {
             $result = array(
                 'receiver' => array(
-                    'last_name||text' => '',
+                    'last_name||text' => Option::get(Config::MODULE_ID, 'receiver-last-name-magnit'),
                 ),
             );
         }
@@ -601,25 +665,6 @@ class ExportFileds {
             $date = new DateTime();
             $date->modify('+1 day');
             $produce_date = $date->format('Y-m-d');
-            $tariffsApi = new Tariffs();
-            $tariffs = $tariffsApi->sendExport($name);
-            $tariffs = $tariffs['data']??'';
-            // calculatehandler.php кладёт выбранный на расчёте тариф в ESHOPLOGISTIC_SHIPPING_METHODS
-            // плоским ключом "terminal_tarrif" (см. $debugArr), а не вложенным ['terminal']['tariff'] -
-            // с последним $savedTariff был всегда null, и селект тарифа откатывался на первый пункт
-            // из API вместо реально рассчитанного (например, СДЭК показывал "документы дверь-дверь"
-            // вместо выбранного покупателем "посылка склад-склад").
-            $savedTariff = $shippingMethods['terminal_tarrif'] ?? null;
-            if($savedTariff){
-                $selectedTariffCode = $savedTariff['code'];
-                if(isset($tariffs[$selectedTariffCode])) {
-                    $value[$selectedTariffCode] = $tariffs[$selectedTariffCode];
-                    unset($tariffs[$selectedTariffCode]);
-                    $tariffs = $value + $tariffs;
-                } elseif(empty($tariffs)) {
-                    $tariffs = [$selectedTariffCode => $savedTariff['name'] ?? $selectedTariffCode];
-                }
-            }
             $result = array(
                 'receiver' => array(
                     'email||text||' . Loc::GetMessage("ADDFIELDS_EMAIL_RECEIVER") => ''
@@ -637,27 +682,30 @@ class ExportFileds {
                     // У МС это select с фиксированными интервалами, а не свободный текст —
                     // иначе на форме выгрузки можно ввести значение, которое отклонит API.
                     'produce_time||select' => self::moveToFront(Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_PRODUCE_TIME_DPD"), Option::get(Config::MODULE_ID, 'produce-time-interval-dpd')),
-                    'tariff||select' => $tariffs,
-                ),
+                ) + self::tariffFields($name, (array)$shippingMethods, $deliveryType),
             );
         }
 
-        if ( $name === 'fivepost' ) {
-            $result = array(
-                'delivery' => array(
-                    'take_payment||checkbox' => self::isChecked('take-payment-default-fivepost') ? 'checked' : '',
-                    'delivery-custom-cost||text' => '0',
-                ),
-            );
+        if ($name === 'integral') {
+            $result = [
+                'order' => ['content||text' => Option::get(Config::MODULE_ID, 'order-content-integral')],
+                'delivery' => ['variant||select' => self::moveToFront(
+                    self::integralVariants(), Option::get(Config::MODULE_ID, 'delivery-variant-integral')
+                )],
+            ];
         }
-
-        if ( $name === 'yandex' ) {
-            $result = array(
-                'delivery' => array(
-                    'take_payment||checkbox' => self::isChecked('take-payment-default-yandex') ? 'checked' : '',
-                    'delivery-custom-cost||text' => '0',
-                ),
-            );
+        if (Config::isCarrierFeatureEnabled('sender_company', $name)) {
+            $result['sender']['company||text'] = Option::get(Config::MODULE_ID, 'sender-company-' . $name);
+        }
+        if (Config::isCarrierFeatureEnabled('combine_places', $name)) {
+            $result['order[combine_places]'] = [
+                'apply||checkbox' => self::isChecked('combine-places-apply-' . $name) ? 'checked' : '',
+                'dimensions||text' => Option::get(Config::MODULE_ID, 'combine-places-dimensions-' . $name),
+                'weight||text' => Option::get(Config::MODULE_ID, 'combine-places-weight-' . $name),
+            ];
+        }
+        if (Config::isCarrierFeatureEnabled('take_payment', $name)) {
+            $result['delivery'] = ($result['delivery'] ?? []) + self::takePaymentFields($name);
         }
 
         return $result;

@@ -18,6 +18,7 @@ use Eshoplogistic\Delivery\Event\Unloading;
 use Eshoplogistic\Delivery\Helpers\OrderHandler;
 use Eshoplogistic\Delivery\Api\Search;
 use Eshoplogistic\Delivery\Helpers\LocationHandler;
+use Eshoplogistic\Delivery\Helpers\Client;
 
 Loader::includeModule('sale');
 
@@ -61,6 +62,13 @@ class AjaxHandler extends Controller
                 ],
             ],
             'searchSenderCity' => [
+                'prefilters' => [
+                    new Authentication(),
+                    new Csrf(),
+                    new HttpMethod([HttpMethod::METHOD_POST]),
+                ],
+            ],
+            'searchFreight' => [
                 'prefilters' => [
                     new Authentication(),
                     new Csrf(),
@@ -127,6 +135,32 @@ class AjaxHandler extends Controller
         }
 
         return $cities;
+    }
+
+    public function searchFreightAction(string $service, string $query = ''): ?array
+    {
+        global $APPLICATION;
+        if ($APPLICATION->GetGroupRight(Config::MODULE_ID) < 'W') {
+            $this->addError(new \Bitrix\Main\Error('Access denied'));
+            return null;
+        }
+        $query = trim($query);
+        if (!in_array($service, ['delline', 'baikal'], true) || $query === '' || mb_strlen($query) > 160) {
+            return [];
+        }
+
+        $response = (new Client('service/freighttypes'))->request('POST', ['name' => $query, 'service' => $service]);
+        if (!is_array($response['data'] ?? null)) {
+            $this->addError(new \Bitrix\Main\Error('Freight types are unavailable'));
+            return null;
+        }
+        $choices = [];
+        foreach ($response['data'] as $entry) {
+            if (isset($entry['code'], $entry['name'])) {
+                $choices[] = ['code' => (string)$entry['code'], 'name' => (string)$entry['name']];
+            }
+        }
+        return $choices;
     }
 
     /** Getting PVZ list for sale.order.ajax component (popup)

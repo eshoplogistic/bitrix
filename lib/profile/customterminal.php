@@ -43,7 +43,7 @@ class CustomTerminal extends \Bitrix\Sale\Delivery\Services\Base
             $fields["LOGOTIP"] = $this->logotip;
         }
 
-        $fields["CODE"] = self::$profileCode;
+        $fields["CODE"] = static::$profileCode;
 
         return parent::prepareFieldsForSaving($fields);
     }
@@ -85,13 +85,13 @@ class CustomTerminal extends \Bitrix\Sale\Delivery\Services\Base
 
     public function calculate(Sale\Shipment $shipment = null, $extraServices = array())
     {
-        $result = Helpers\CalculateHandler::getDefaultCalculateDelivery($shipment, self::$service, self::$type, $this->getConfigValues());
+        $result = Helpers\CalculateHandler::getDefaultCalculateDelivery($shipment, static::$service, static::$type, $this->getConfigValues());
         return $result;
     }
 
     public static function getPvzData($locationCode, $paymentId, $isAddressName = false)
     {
-        $deliveryProfileData = Helpers\CalculateHandler::getDefaultPvzData($locationCode, self::$service, $paymentId, $isAddressName);
+        $deliveryProfileData = Helpers\CalculateHandler::getDefaultPvzData($locationCode, static::$service, $paymentId, $isAddressName);
         return $deliveryProfileData['data'];
     }
 }

@@ -42,10 +42,6 @@ function eslDimensionPriorityField(): string
     );
     $config = Dimensions::getPriorityConfig();
 
-    // Тот же лейбл-столбец (300px, как .adm-detail-content-cell-l у обычных полей),
-    // что и у остальных настроек — 'note' сама по себе рендерится на всю ширину
-    // строки (colspan=2, см. __AdmSettingsDrawRow в ядре), без родного разделения
-    // на колонку подписи и колонку контрола.
     $html = '<div class="esl-dimpriority-wrap">';
     $html .= '<div class="esl-dimpriority-wrap__label">' . htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_DIM_PRIORITY_TITLE')) . eslHint(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_DIM_PRIORITY_HINT')) . '</div>';
     $html .= '<div class="esl-dimpriority-wrap__content"><div class="esl-dimpriority" id="esl-dimpriority-root">';
@@ -125,6 +121,27 @@ function eslWidgetKeySitesField(array $siteList, string $moduleId): string
     return $html;
 }
 
+function eslSettingsToolbar(bool $withCache = false): string
+{
+    $html = '<div class="esl-toolbar" data-esl-toolbar>';
+    if ($withCache) {
+        $html .= '<div class="esl-toolbar-cache">'
+            . '<button type="button" class="esl-toolbar-btn esl-toolbar-cache__button" onclick="eslogClearCach(this)" aria-describedby="esl-cache-help">'
+            . '<span class="esl-toolbar-cache__icon" aria-hidden="true">&#8635;</span>'
+            . htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_CLEAR_CACHE_BTN')) . '</button>'
+            . '<span class="esl-toolbar-cache__help" id="esl-cache-help">'
+            . htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_CLEAR_CACHE_HINT')) . '</span></div>';
+    }
+
+    return $html . '<div class="esl-toolbar-actions" role="group" aria-label="'
+        . htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_SECTION_CONTROLS')) . '">'
+        . '<button type="button" class="esl-toolbar-btn" data-esl-action="expand-all">'
+        . htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_EXPAND_ALL')) . '</button>'
+        . '<button type="button" class="esl-toolbar-btn" data-esl-action="collapse-all">'
+        . htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_COLLAPSE_ALL')) . '</button>'
+        . '</div></div>';
+}
+
 $request = HttpApplication::getInstance()->getContext()->getRequest();
 $module_id = htmlspecialcharsbx($request["mid"] != "" ? $request["mid"] : $request["id"]);
 $cacheDir = 'eshoplogistic';
@@ -164,8 +181,6 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 		$noteStatusClass = 'esl-status-note--error';
 	}
 	$note = '<div class="esl-status-note ' . $noteStatusClass . '">' . $note . '</div>';
-
-    $currentSendPoint = Loc::getMessage("ESHOP_LOGISTIC_CURRENT_CITY_V2");
 
 	$paySystemResult = \Bitrix\Sale\PaySystem\Manager::getList(array(
 		'filter'  => array('ACTIVE' => 'Y'),
@@ -457,8 +472,8 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
             array(
                 "sender-identity-type-pecom",
                 Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TKD_IDENTITY_TYPE_PECOM"),
-                "10",
-                array('selectbox', Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TKD_IDENTITY_TYPE_PECOM_VALUES"))
+                "passport",
+                array('selectbox', ExportFileds::pecomSenderDocuments(true))
             ),
             array(
                 "sender-identity-series-pecom",
@@ -593,11 +608,7 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                 "produce-time-interval-dpd",
                 Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TKD_PRODUCE_TIME_DPD"),
                 "9-18",
-                array('selectbox', array(
-                    '9-18' => '9-18',
-                    '9-13' => '9-13',
-                    '13-18' => '13-18',
-                ))
+                array('selectbox', Loc::getMessage('ESHOP_LOGISTIC_HELPERS_PRODUCE_TIME_DPD'))
             ),
             array(
                 "sender-email-dpd",
@@ -615,22 +626,20 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
     );
 
     $transportServices = array(
-        'sdek'          => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_SDEK"),
-        // 'boxberry' намеренно убран из этого списка вкладок (см. profileList в lib/config.php —
-        // тот же принцип): служба больше не поддерживается, скрываем из UI выбора/настройки,
-        // но $transportServiceNiche['boxberry'] и языковые строки не трогаем — вреда от них нет.
-        'yandex'        => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_YANDEX"),
-        'fivepost'      => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_FIVEPOST"),
-        'delline'       => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_DELLINE"),
-        'kit'           => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_KIT"),
-        'postrf'        => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_POSTRF"),
-        'pecom'         => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_PECOM"),
-        'halva'         => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_HALVA"),
-        'baikal'        => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_BAIKAL"),
-        'magnit'        => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_MAGNIT"),
-        'dpd'           => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_DPD"),
+        'sdek' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_SDEK"),
+        'yandex' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_YANDEX"),
+        'fivepost' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_FIVEPOST"),
+        'postrf' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_POSTRF"),
+        'delline' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_DELLINE"),
+        'pecom' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_PECOM"),
+        'baikal' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_BAIKAL"),
+        'kit' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_KIT"),
+        'halva' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_HALVA"),
+        'magnit' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_MAGNIT"),
+        'dpd' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_DPD"),
+        'integral' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_INTEGRAL"),
         'sberlogistics' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_SBERLOGISTICS"),
-        'pochtalion'    => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_POCHTALION"),
+        'pochtalion' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TK_POCHTALION"),
     );
 
     // Службы, для которых МойСклад показывает кнопку поиска терминала (совпадает с
@@ -646,11 +655,77 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
     $combinePlacesServices = Config::CARRIER_FEATURE_SCOPE['combine_places'];
     $sellerServices = Config::CARRIER_FEATURE_SCOPE['seller'];
 
-    $transportOptions = array();
-    // Пустые маркеры-границы нужны JS-скрипту в конце файла, который группирует
-    // все строки таблицы между ними по службам и рисует вкладки поверх обычного
-    // плоского списка настроек (нативный __AdmSettingsDrawList вкладок не поддерживает).
-    $transportOptions[] = '<span id="esl-carriers-boundary-start" style="display:none"></span>';
+    $transportServiceNiche['yandex'][] = array(
+        'print-count-yandex',
+        Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_PRINT_COUNT_YANDEX'),
+        '',
+        array('selectbox', Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_PRINT_COUNTS_YANDEX'))
+    );
+    $transportServiceNiche['integral'] = array(
+        array('delivery-variant-integral', Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_VARIANT'), 'sdek', array('selectbox', ExportFileds::integralVariants())),
+        array('order-content-integral', Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_CONTENT'), '', array('text')),
+    );
+    $transportServiceNiche['halva'][] = array('order-packing-halva', Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_PACKING'), '', array('checkbox'));
+    $transportServiceNiche['magnit'][] = array('receiver-last-name-magnit', Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_RECEIVER_LAST_NAME'), '', array('text'));
+    $transportServiceNiche['kit'][] = array('delivery-variant-kit', Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_VARIANT'), '1', array('selectbox', Loc::getMessage('ESHOP_LOGISTIC_HELPERS_EXPORT_KIT_2')));
+    $transportServiceNiche['kit'][] = array('pickup-comment-kit', Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_PICKUP_COMMENT_BAIKAL'), '', array('textarea', 3, 40));
+
+    foreach (array('from', 'to') as $edge) {
+        $transportServiceNiche['baikal'][] = array(
+            'sender-time-' . $edge . '-baikal',
+            Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_TIME_' . strtoupper($edge) . '_DELLINE'),
+            '',
+            array('text')
+        );
+    }
+
+    foreach (Config::PRINT_FORM_PAPER_TYPES as $carrier => $formats) {
+        $transportServiceNiche[$carrier][] = array(
+            'print-paper-' . $carrier,
+            Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_PRINT_PAPER'),
+            '',
+            array('selectbox', array('' => Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_PAYMENT_NONE')) + array_combine($formats, $formats))
+        );
+    }
+
+    $receiverDefaults = array(
+        'sdek' => array(
+            'receiver-type' => array('selectbox', Loc::getMessage('ESHOP_LOGISTIC_HELPERS_RECEIVER_TYPES')),
+        ),
+        'delline' => array(
+            'receiver-legal' => array('selectbox', Loc::getMessage('ESHOP_LOGISTIC_HELPERS_RECEIVER_TYPES')),
+            'receiver-type' => array('selectbox', ExportFileds::dellineReceiverForms()),
+        ),
+        'kit' => array(
+            'receiver-legal' => array('selectbox', Loc::getMessage('ESHOP_LOGISTIC_HELPERS_EXPORT_KIT_1')),
+            'receiver-company' => array('text'),
+            'receiver-inn' => array('text'),
+            'receiver-kpp' => array('text'),
+            'receiver-unp' => array('text'),
+            'receiver-bin' => array('text'),
+        ),
+        'baikal' => array(
+            'receiver-type' => array('selectbox', Loc::getMessage('ESHOP_LOGISTIC_HELPERS_TYPE_BAIKAL_1')),
+            'receiver-passport-series' => array('text'),
+            'receiver-passport-number' => array('text'),
+            'receiver-inn' => array('text'),
+            'receiver-kpp' => array('text'),
+        ),
+    );
+    foreach ($receiverDefaults as $carrier => $fields) {
+        foreach ($fields as $key => $type) {
+            $transportServiceNiche[$carrier][] = array(
+                $key . '-' . $carrier,
+                Loc::getMessage($carrier === 'delline' && $key === 'receiver-type'
+                    ? 'ESHOP_LOGISTIC_OPTIONS_TKD_RECEIVER_OPF'
+                    : 'ESHOP_LOGISTIC_OPTIONS_TKD_' . strtoupper(str_replace('-', '_', $key))),
+                isset($type[1]) ? (string)key($type[1]) : '',
+                $type
+            );
+        }
+    }
+
+    $transportOptions = array('<span id="esl-carriers-boundary-start" hidden></span>');
     foreach ($transportServices as $svcCode => $svcHeading) {
         $transportOptions[] = '<span class="esl-carrier-heading" data-esl-service="' . htmlspecialcharsbx($svcCode) . '">' . htmlspecialcharsbx($svcHeading) . '</span>';
         $transportOptions[] = array(
@@ -702,26 +777,6 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                 array("checkbox")
             );
         }
-        if (in_array($svcCode, $combinePlacesServices, true)) {
-            $transportOptions[] = array(
-                "combine-places-apply-$svcCode",
-                Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_COMBINE_PLACES") . ($svcCode === 'sdek' ? eslHint(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_COMBINE_PLACES_SDEK_HINT")) : ''),
-                "",
-                array("checkbox")
-            );
-            $transportOptions[] = array(
-                "combine-places-dimensions-$svcCode",
-                Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_COMBINE_PLACES_DIMENSIONS") . ($svcCode === 'sdek' ? eslHint(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_COMBINE_PLACES_DIMENSIONS_SDEK_HINT")) : ''),
-                "",
-                array("text")
-            );
-            $transportOptions[] = array(
-                "combine-places-weight-$svcCode",
-                Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_COMBINE_PLACES_WEIGHT"),
-                "",
-                array("text")
-            );
-        }
         $transportOptions[] = array(
             "cost-custom-delivery-$svcCode",
             Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TKD_VAT") . ($svcCode === 'sdek' ? eslHint(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TKD_VAT_SDEK_HINT")) : ''),
@@ -743,10 +798,47 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
             );
         }
 
+        if (Config::isCarrierFeatureEnabled('sender_company', $svcCode)) {
+            $transportOptions[] = array(
+                'sender-company-' . $svcCode,
+                Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_SENDER_COMPANY'),
+                '',
+                array('text')
+            );
+        }
+
         if (isset($transportServiceNiche[$svcCode])) {
             foreach ($transportServiceNiche[$svcCode] as $nicheField) {
                 $transportOptions[] = $nicheField;
+                if (in_array($nicheField[0], ['order-freight-type-delline', 'order-content-baikal'], true)) {
+                    $transportOptions[] = [
+                        'note' => '<button type="button" class="esl-inline-btn esl-freight-search" data-service="' . $svcCode . '" data-target="' . $nicheField[0] . '">'
+                            . htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_FREIGHT_SEARCH')) . '</button>',
+                    ];
+                }
             }
+        }
+
+        if (in_array($svcCode, $combinePlacesServices, true)) {
+            $transportOptions[] = htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TKD_MERGE_SECTION"));
+            $transportOptions[] = array(
+                "combine-places-apply-$svcCode",
+                Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_COMBINE_PLACES") . ($svcCode === 'sdek' ? eslHint(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_COMBINE_PLACES_SDEK_HINT")) : ''),
+                "",
+                array("checkbox")
+            );
+            $transportOptions[] = array(
+                "combine-places-dimensions-$svcCode",
+                Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_COMBINE_PLACES_DIMENSIONS") . ($svcCode === 'sdek' ? eslHint(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_COMBINE_PLACES_DIMENSIONS_SDEK_HINT")) : ''),
+                "",
+                array("text")
+            );
+            $transportOptions[] = array(
+                "combine-places-weight-$svcCode",
+                Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_COMBINE_PLACES_WEIGHT"),
+                "",
+                array("text")
+            );
         }
 
         // Кнопка добавления доп.полей — всегда последней строкой блока службы
@@ -758,7 +850,14 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                 . '})).Show();">'
         );
     }
-    $transportOptions[] = '<span id="esl-carriers-boundary-end" style="display:none"></span>';
+    $transportOptions[] = '<span id="esl-carriers-boundary-end" hidden></span>';
+
+    foreach ($transportOptions as &$transportOption) {
+        if (($transportOption[3][0] ?? null) === 'text' && !isset($transportOption[3][1])) {
+            $transportOption[3][1] = 30;
+        }
+    }
+    unset($transportOption);
 
     // Список сайтов для доп. ключей виджета (см. eslWidgetKeySitesField) — нужен и
     // при отрисовке формы, и при сохранении (ниже).
@@ -773,20 +872,7 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 			"DIV"       => "edit",
 			"TAB"       => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TAB_NAME"),
 			"OPTIONS" => array(
-				array(
-					'note' => '<div class="esl-toolbar" data-esl-toolbar>'
-						. '<div class="esl-toolbar-info">'
-						. '<svg class="esl-toolbar-info-icon" width="15" height="15" viewBox="0 0 15 15" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="7.5" cy="7.5" r="6.5" stroke="currentColor" stroke-width="1.3"/><path d="M7.5 6.8V11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/><circle cx="7.5" cy="4.5" r="0.9" fill="currentColor"/></svg>'
-						. '<span>' . htmlspecialcharsbx($currentSendPoint) . '</span>'
-						. '</div>'
-						. '<div class="esl-toolbar-actions">'
-						. '<button type="button" class="esl-toolbar-btn esl-toolbar-btn--accent" onclick="eslogClearCach()">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_CLEAR_CACHE_BTN")) . '</button>'
-						. '<span class="esl-toolbar-sep"></span>'
-						. '<button type="button" class="esl-toolbar-btn" data-esl-action="expand-all">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_EXPAND_ALL")) . '</button>'
-						. '<button type="button" class="esl-toolbar-btn" data-esl-action="collapse-all">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_COLLAPSE_ALL")) . '</button>'
-						. '</div>'
-						. '</div>'
-				),
+				array('note' => eslSettingsToolbar(true)),
 				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_ACCESS")) . '</span>',
 				array(
 					'note' => $note
@@ -806,7 +892,7 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                 array(
                     'note' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_API_YAMAP_KEY_DESC")
                 ),
-				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_BEHAVIOR")) . '</span>',
+				'<span class="esl-section-heading" id="esl-diagnostics-title">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_DIAGNOSTICS")) . '</span>',
 				array(
 					"api_log",
 					Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_API_LOG"),
@@ -814,17 +900,13 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 					array("checkbox")
 				),
                 array(
-                    'note' => '<div style="text-align:center;"><a class="esl-toolbar-btn esl-toolbar-btn--accent" style="display:inline-block;text-decoration:none;" href="/bitrix/admin/event_log.php?set_filter=Y&find_module_id=' . urlencode(Config::MODULE_ID) . '&lang=' . LANGUAGE_ID . '" target="_blank" rel="noopener">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_OPEN_EVENT_LOG")) . '</a></div>'
+                    'note' => '<div class="esl-settings-note-action">'
+                        . '<span>' . htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_API_LOG_DESC')) . '</span>'
+                        . '<a class="esl-toolbar-btn" href="/bitrix/admin/event_log.php?set_filter=Y&amp;find_module_id=' . urlencode(Config::MODULE_ID)
+                        . '&amp;lang=' . htmlspecialcharsbx(LANGUAGE_ID) . '" target="_blank" rel="noopener">'
+                        . htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_OPEN_EVENT_LOG')) . '</a></div>'
                 ),
-                array(
-                    'note' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_API_LOG_DESC")
-                ),
-                array(
-                    "api_payment_check",
-                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PAYMENT_CHECK"),
-                    "",
-                    array("checkbox")
-                ),
+                '<span class="esl-section-heading" id="esl-widget-title">' . htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_SECTION_WIDGET')) . '</span>',
                 array(
                     "frame_lib",
                     Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_FRAME_LIB"),
@@ -842,18 +924,6 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                 // null — пропускается __AdmSettingsDrawRow без вывода строки (при
                 // одном сайте отдельные ключи ни к чему).
                 count($siteList) > 1 ? array('note' => eslWidgetKeySitesField($siteList, $module_id)) : null,
-                array(
-                    "requary_pvz_address",
-                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_REQUARY_PVZ_ADDRESS"),
-                    "",
-                    array("checkbox")
-                ),
-                array(
-                    "requary_pvz",
-                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_REQUARY_PVZ"),
-                    "",
-                    array("checkbox")
-                ),
 				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_PACKAGE")) . '</span>',
                 array(
                     "weight_default",
@@ -879,19 +949,23 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                     "0",
                     array("text")
                 ),
-                // Не array('note'=>...) специально: 'note' заворачивает контент в
-                // BeginNote()/EndNote() (.adm-info-message-wrap > .adm-info-message,
-                // см. main/filter_tools.php) — эта обёртка обрезает всплывающую
-                // подсказку eslHint() у заголовка панели. "Сырая" строка (как у
-                // .esl-section-heading) рендерится без нее — просто <tr class="heading">,
-                // без BeginNote (см. __AdmSettingsDrawRow). buildSections() в settings.js
-                // подхватывает как раздел только tr.heading С .esl-section-heading внутри,
-                // так что на аккордеон секции "Габариты" это не влияет.
+                // Render these blocks as full-width rows with their own labels and tooltips.
                 eslDimensionPriorityField(),
 				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_SENDER_CITIES")) . '</span>',
-                // "Сырая" строка, как и панель габаритов выше (см. комментарий там).
                 eslSenderCitiesField(),
 				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_DISPLAY")) . '</span>',
+                array(
+                    "requary_pvz_address",
+                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_REQUARY_PVZ_ADDRESS"),
+                    "",
+                    array("checkbox")
+                ),
+                array(
+                    "requary_pvz",
+                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_REQUARY_PVZ"),
+                    "",
+                    array("checkbox")
+                ),
                 array(
                     "api_address_requar",
                     Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_ADDRESS_REQUAR") . eslHint(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_ADDRESS_REQUAR_HINT")),
@@ -923,6 +997,12 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                     array("checkbox")
                 ),
 				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_PAYMENT")) . '</span>',
+                array(
+                    "api_payment_check",
+                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PAYMENT_CHECK"),
+                    "",
+                    array("checkbox")
+                ),
                 array(
                     'note' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PAYMENT_DESCRIPTION")
                 ),
@@ -962,14 +1042,7 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
             "DIV"       => "unloading",
             "TAB"       => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_UNLOADING_TITLE"),
             "OPTIONS" => array_merge(array(
-                array(
-                    'note' => '<div class="esl-toolbar" data-esl-toolbar>'
-                        . '<div class="esl-toolbar-actions">'
-                        . '<button type="button" class="esl-toolbar-btn" data-esl-action="expand-all">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_EXPAND_ALL")) . '</button>'
-                        . '<button type="button" class="esl-toolbar-btn" data-esl-action="collapse-all">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_COLLAPSE_ALL")) . '</button>'
-                        . '</div>'
-                        . '</div>'
-                ),
+                array('note' => eslSettingsToolbar()),
                 '<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_SENDER")) . '</span>',
                 array(
                     "sender-name",
@@ -1020,8 +1093,15 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                     array("text")
                 ),
             ), array(
-                '<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_CARRIERS")) . '</span>',
+                '<span class="esl-section-heading" id="esl-carriers-title">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_CARRIERS")) . '</span>',
             ), $transportOptions, array(
+                '<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_EXPORT_ACTIONS')) . '</span>',
+                array(
+                    'after-unloading-status',
+                    Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AFTER_EXPORT'),
+                    '',
+                    array('selectbox', array('' => Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_PAYMENT_NONE')) + $statusesList)
+                ),
                 '<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_STATUS_UNLOADING")) . '</span>',
                 array(
                     'note' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_CRON_URL_UNLOADING")
@@ -1057,14 +1137,14 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 
 		foreach($aTabs as $aTab){
 
-			foreach($aTab["OPTIONS"] as $arOption){
+			foreach(($aTab["OPTIONS"] ?? array()) as $arOption){
 
 				if(!is_array($arOption)){
 
 					continue;
 				}
 
-				if($arOption["note"]){
+				if(isset($arOption["note"])){
 
 					continue;
 				}
@@ -1075,7 +1155,7 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 
 
 
-					Option::set($module_id, $arOption[0], is_array($optionValue) ? implode(",", $optionValue) : $optionValue);
+					Option::set($module_id, $arOption[0], is_array($optionValue) ? implode(",", $optionValue) : (string)$optionValue);
 				}elseif($request["default"]){
 
 					Option::set($module_id, $arOption[0], $arOption[2]);
@@ -1149,89 +1229,101 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 				$tabControl->BeginNextTab();
 				__AdmSettingsDrawList($module_id, $aTab["OPTIONS"]);
 			}
-			if($aTab["DIV"] == 'faq'){
-				$tabControl->BeginNextTab();
-				?>
-				<tr class="heading"><td colspan="2"><?=Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_INSTALL_TITLE")?></td></tr>
-				<tr>
-					<td class="esl-faq-text" colspan="2">
-						<?=GetMessage('ESHOP_LOGISTIC_OPTIONS_INSTALL_DESC')?>
-					</td>
-				</tr>
-				<tr class="heading"><td colspan="2"><?=Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SETTING_TITLE")?></td></tr>
-				<tr>
-					<td class="esl-faq-text" colspan="2">
-						<?=GetMessage('ESHOP_LOGISTIC_OPTIONS_SETTING_DESC')?>
-					</td>
-				</tr>
-				<tr class="heading"><td colspan="2"><?=Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_MOMENTS_TITLE")?></td></tr>
-				<tr>
-					<td class="esl-faq-text" colspan="2">
-						<?=GetMessage('ESHOP_LOGISTIC_OPTIONS_MOMENTS_DESC')?>
-					</td>
-				</tr>
-				<?
-			}
+            if ($aTab['DIV'] === 'faq') {
+                $tabControl->BeginNextTab(['showTitle' => false]);
+                ?>
+                <tr>
+                    <td class="esl-guide-cell" colspan="2">
+                        <div class="esl-install-guide">
+                            <section class="esl-guide-card" aria-labelledby="esl-guide-install">
+                                <header class="esl-guide-card__header">
+                                    <h2 id="esl-guide-install"><?= htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_INSTALL_TITLE')) ?></h2>
+                                    <button type="button" class="esl-toolbar-btn" onclick="tabControl.SelectTab('edit')">
+                                        <?= htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_INSTALL_OPEN')) ?>
+                                    </button>
+                                </header>
+                                <p class="esl-guide-path"><?= htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_INSTALL_PATH')) ?></p>
+                                <ol class="esl-guide-steps">
+                                    <?php foreach (Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_INSTALL_STEPS') as $step): ?>
+                                        <li><?= htmlspecialcharsbx($step) ?></li>
+                                    <?php endforeach; ?>
+                                </ol>
+                            </section>
+
+                            <section class="esl-guide-card" aria-labelledby="esl-guide-delivery">
+                                <header class="esl-guide-card__header">
+                                    <h2 id="esl-guide-delivery"><?= htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_SETTING_TITLE')) ?></h2>
+                                    <a class="esl-toolbar-btn" href="/bitrix/admin/sale_delivery_service_list.php?lang=<?= urlencode(LANGUAGE_ID) ?>">
+                                        <?= htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_SETTING_OPEN')) ?>
+                                    </a>
+                                </header>
+                                <p class="esl-guide-path"><?= htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_SETTING_PATH')) ?></p>
+                                <ol class="esl-guide-steps">
+                                    <?php foreach (Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_SETTING_STEPS') as $step): ?>
+                                        <li><?= htmlspecialcharsbx($step) ?></li>
+                                    <?php endforeach; ?>
+                                </ol>
+                                <div class="esl-guide-note">
+                                    <span><?= htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_SETTING_PVZ')) ?></span>
+                                    <code>#ESHOPLOGISTIC_PVZ#</code>
+                                </div>
+                            </section>
+
+                            <div class="esl-guide-reference">
+                                <section class="esl-guide-card">
+                                    <h2><?= htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_MOMENTS_CACHE_TITLE')) ?></h2>
+                                    <p><?= htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_MOMENTS_CACHE_DESC')) ?></p>
+                                </section>
+                                <section class="esl-guide-card">
+                                    <h2><?= htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_MOMENTS_WIDGET_TITLE')) ?></h2>
+                                    <p><?= htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_MOMENTS_WIDGET_DESC')) ?></p>
+                                </section>
+                            </div>
+                        </div>
+                    </td>
+                </tr>
+                <?php
+            }
             if($aTab["DIV"] == 'unloading'){
 				$tabControl->BeginNextTab();
 
                 __AdmSettingsDrawList($module_id, $aTab["OPTIONS"]);
 				?>
                 <tr class="esl-section_drag">
-                    <td style="color:#555;" colspan="2">
-
-                        <div class="card-body" id="eslExportFormWrap">
-                            <div class="form-group row align-items-center mb-3">
-                                <div class="col-sm-12">
-
-                                    <div class="row">
-                                        <div class="esl-inner_status col-sm-6">
-                                            <?php foreach ( $status_translate as $key => $value ):
-                                                $name = $key;
-                                                if ( isset( $status_translate[ $key ] ) ) {
-                                                    $name = $status_translate[ $key ];
-                                                }
-                                                ?>
-                                                <div class="esl-inner_item">
-                                                    <div class="esl-status_api">
-                                                        <?php echo htmlspecialcharsbx((string)$name) ?>
-                                                    </div>
-                                                    <ul class="js-inner-connected sortable" name="<?php echo htmlspecialcharsbx((string)$key) ?>"
-                                                        data-empty-text="<?php echo htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_STATUS_DROP_HERE")) ?>"
-                                                        aria-dropeffect="move">
-                                                        <?php if(isset($status_form[$key]) && $status_form[$key]): ?>
-                                                            <?php foreach ( $status_form[$key] as $item ): ?>
-                                                                <li name="<?php echo htmlspecialcharsbx((string)$item['name']) ?>"
-                                                                    data-desc="<?php echo htmlspecialcharsbx((string)$item['desc']) ?>" class="esl-status__wp"
-                                                                    role="option" aria-grabbed="false">
-                                                                    <span class="" draggable="true"><?php echo htmlspecialcharsbx((string)$item['desc']) ?></span>
-                                                                    <span class="sortable-delete" onclick="sortableDelete(this)">&times;</span>
-                                                                </li>
-                                                            <?php endforeach; ?>
-                                                        <?php endif;?>
-                                                    </ul>
-                                                </div>
-                                            <?php endforeach; ?>
-                                        </div>
-
-                                        <div class="esl-inner_item col-sm-6">
-
-                                            <ul class="js-connected sortable-copy" aria-dropeffect="move">
-                                                <?php foreach ( $statusBx as $key => $value ): ?>
-                                                    <li name="<?php echo htmlspecialcharsbx((string)$key) ?>" data-desc="<?php echo htmlspecialcharsbx((string)$value) ?>"
-                                                        class="esl-status__wp" role="option" aria-grabbed="false">
-                                                        <span class="" draggable="true"><?php echo htmlspecialcharsbx((string)$value) ?></span>
+                    <td colspan="2">
+                        <div class="esl-status-layout">
+                            <div class="esl-status-targets">
+                                <h3><?= htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_STATUS_CARRIER_LIST')) ?></h3>
+                                <div class="esl-status-grid">
+                                    <?php foreach ($status_translate as $key => $name): ?>
+                                        <div class="esl-status-target">
+                                            <div class="esl-status_api"><?= htmlspecialcharsbx((string)$name) ?></div>
+                                            <ul class="js-inner-connected sortable" name="<?= htmlspecialcharsbx((string)$key) ?>"
+                                                data-empty-text="<?= htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_STATUS_DROP_HERE')) ?>"
+                                                aria-label="<?= htmlspecialcharsbx((string)$name) ?>">
+                                                <?php foreach (($status_form[$key] ?? []) as $item): ?>
+                                                    <li name="<?= htmlspecialcharsbx((string)$item['name']) ?>"
+                                                        data-desc="<?= htmlspecialcharsbx((string)$item['desc']) ?>" class="esl-status__wp">
+                                                        <span draggable="true"><?= htmlspecialcharsbx((string)$item['desc']) ?></span>
                                                     </li>
                                                 <?php endforeach; ?>
                                             </ul>
                                         </div>
-                                    </div>
-
+                                    <?php endforeach; ?>
                                 </div>
                             </div>
-
+                            <div class="esl-status-source">
+                                <h3><?= htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_STATUS_BITRIX_LIST')) ?></h3>
+                                <ul class="js-connected sortable-copy">
+                                    <?php foreach ($statusBx as $key => $value): ?>
+                                        <li name="<?= htmlspecialcharsbx((string)$key) ?>"
+                                            data-desc="<?= htmlspecialcharsbx((string)$value) ?>" class="esl-status__wp">
+                                            <span draggable="true"><?= htmlspecialcharsbx((string)$value) ?></span>
+                                        </li>
+                                    <?php endforeach; ?>
+                                </ul>
+                            </div>
                         </div>
-
                     </td>
                 </tr>
 				<?
@@ -1241,7 +1333,7 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 		$tabControl->Buttons();
 		?>
 
-		<input type="submit" name="apply" value="<? echo(Loc::GetMessage("ESHOP_LOGISTIC_OPTIONS_INPUT_APPLY")); ?>" class="adm-btn-save" />
+		<input type="submit" name="apply" value="<? echo(Loc::GetMessage("ESHOP_LOGISTIC_OPTIONS_INPUT_APPLY")); ?>" class="adm-btn-save esl-settings-save" />
 		<?
 		echo(bitrix_sessid_post());
 		?>
@@ -1252,17 +1344,20 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 	?>
 <?endif;?>
 <script>
-    function eslogClearCach()
+    function eslogClearCach(button)
     {
+        button.disabled = true;
         var request = BX.ajax.runAction('eshoplogistic:delivery.api.AjaxHandler.clearCache', {
             data: {}
         });
 
         request.then(function(response){
+            button.disabled = false;
             BX.UI.Notification.Center.notify({
                 content: response.data
             });
         }, function(response){
+            button.disabled = false;
             // BX.ajax.runAction реджектит промис при success:false (например когда
             // clearCacheAction() отказал из-за !$USER->IsAdmin() — эта ajax-точка публична,
             // её дергает и виджет на витрине, поэтому проверка прав в контроллере namеренно

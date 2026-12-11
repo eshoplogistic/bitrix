@@ -2,17 +2,18 @@
 $MESS["ESHOP_LOGISTIC_OPTIONS_TAB_NAME"] = "Настройки модуля";
 $MESS["ESHOP_LOGISTIC_OPTIONS_TITLE_NAME"] = "Общие настройки";
 $MESS["ESHOP_LOGISTIC_OPTIONS_CLEAR_CACHE_BTN"] = "Очистить кэш";
+$MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_CONTROLS"] = "Управление разделами";
 $MESS["ESHOP_LOGISTIC_AUTH_STATUS"] = "Статус: #BLOCKED#, баланс: #BALANSE#, бесплатных дней: #FREE_DAYS#, количество дней до блокировки: #PAID_DAYS#";
-$MESS["ESHOP_LOGISTIC_CURRENT_CITY"] = "Город отправления: <strong>#CITY#</strong></br>. В случае изменения настроек в личном кабинете eShopLogistic требуется сбросить кеш модуля";
+$MESS["ESHOP_LOGISTIC_CURRENT_CITY"] = "Город отправления: <strong>#CITY#</strong></br>. Если меняли настройки в кабинете eShopLogistic, очистите кэш модуля.";
 $MESS["ESHOP_LOGISTIC_CURRENT_CITY_EMPTY"] = "Город отправления не определен";
-$MESS["ESHOP_LOGISTIC_CURRENT_CITY_V2"] = "В случае изменения настроек в личном кабинете eShopLogistic требуется сбросить кеш модуля";
+$MESS["ESHOP_LOGISTIC_OPTIONS_CLEAR_CACHE_HINT"] = "После изменения настроек в кабинете eShopLogistic.";
 $MESS["ESHOP_LOGISTIC_OPTIONS_ACTIVE"] = "активен";
 $MESS["ESHOP_LOGISTIC_OPTIONS_BLOCKED"] = "заблокирован";
 $MESS["ESHOP_LOGISTIC_UNAUTHORIZED"] = "Авторизация не выполнена";
 $MESS["ESHOP_LOGISTIC_OPTIONS_API_KEY"] = "Ключ API";
 $MESS["ESHOP_LOGISTIC_OPTIONS_API_LOG"] = "Включить логирование запросов к API";
-$MESS["ESHOP_LOGISTIC_OPTIONS_OPEN_EVENT_LOG"] = "Открыть журнал событий »";
-$MESS["ESHOP_LOGISTIC_OPTIONS_API_LOG_DESC"] = "Запросы к API и ошибки выгрузки заказов сохраняются в стандартном журнале событий Bitrix (модуль \"eshoplogistic.delivery\") - кнопка выше открывает его с готовым фильтром. Телефон, e-mail, имя, улица, дом, квартира и комментарий покупателя в журнале маскируются.";
+$MESS["ESHOP_LOGISTIC_OPTIONS_OPEN_EVENT_LOG"] = "Открыть журнал событий";
+$MESS["ESHOP_LOGISTIC_OPTIONS_API_LOG_DESC"] = "В журнале Битрикса сохраняются запросы к API и ошибки выгрузки заказов. Контактные данные, адрес и комментарий покупателя маскируются.";
 $MESS["ESHOP_LOGISTIC_OPTIONS_FRAME_LIB"] = "Включить корзинный виджет";
 $MESS["ESHOP_LOGISTIC_OPTIONS_WIDGET_KEY"] = "Ключ widget";
 $MESS["ESHOP_LOGISTIC_OPTIONS_WIDGET_KEY_SITES_TITLE"] = "Ключи widget для других сайтов";
@@ -21,7 +22,7 @@ $MESS["ESHOP_LOGISTIC_OPTIONS_WIDGET_KEY_SITES_PLACEHOLDER"] = "использу
 $MESS["ESHOP_LOGISTIC_OPTIONS_REQUARY_PVZ"] = "Отключить проверку поля с адресом ПВЗ";
 $MESS["ESHOP_LOGISTIC_OPTIONS_REQUARY_PVZ_ADDRESS"] = "Сохранять адрес ПВЗ в качестве адреса доставки";
 $MESS["ESHOP_LOGISTIC_OPTIONS_API_YAMAP_KEY"] = "Ключ API для Яндекс карты";
-$MESS["ESHOP_LOGISTIC_OPTIONS_API_YAMAP_KEY_DESC"] = "Ключ API для Яндекс карты - необязательный параметр, может использоваться для получения статистики использования карты в личном кабинете Яндекс. Для работы поиска на Яндекс-карте при выборе ПВЗ, необходимо указать API-ключ Яндекса.";
+$MESS["ESHOP_LOGISTIC_OPTIONS_API_YAMAP_KEY_DESC"] = "Ключ нужен для поиска ПВЗ на Яндекс Картах. Статистика использования доступна в кабинете Яндекса.";
 $MESS["ESHOP_LOGISTIC_OPTIONS_PAYMENT_DESCRIPTION"] = "Выберите способы оплаты Bitrix, соответствующие указанным ниже способам оплаты eShopLogistic:";
 $MESS["ESHOP_LOGISTIC_OPTIONS_PAYMENT_CARD"] = "Вариант оплаты \"Оплата по карте\"";
 $MESS["ESHOP_LOGISTIC_OPTIONS_PAYMENT_CACHE"] = "Вариант оплаты \"Наличные\"";
@@ -34,6 +35,8 @@ $MESS["ESHOP_LOGISTIC_OPTIONS_PAYMENT_CHECK"] = "Отключить провер
 $MESS["ESHOP_LOGISTIC_OPTIONS_ADDRESS_REQUAR"] = "Поле для адреса доставки";
 $MESS["ESHOP_LOGISTIC_OPTIONS_CACHE_CLEAR_ERROR"] = "Не удалось очистить кэш";
 $MESS["ESHOP_LOGISTIC_OPTIONS_STATUS_DROP_HERE"] = "Перетащите статус сюда";
+$MESS["ESHOP_LOGISTIC_OPTIONS_STATUS_CARRIER_LIST"] = "Статусы перевозчика";
+$MESS["ESHOP_LOGISTIC_OPTIONS_STATUS_BITRIX_LIST"] = "Статусы Битрикса";
 $MESS["ESHOP_LOGISTIC_OPTIONS_ADDRESS_REQUAR_HINT"] = "Свойство заказа, из которого берётся адрес покупателя: по нему определяется город для расчёта доставки. Если выбрано несколько полей, используется первое заполненное. Если поле не выбрано, город берётся из стандартного поля «Местоположение»";
 $MESS["ESHOP_LOGISTIC_OPTIONS_WEIGHT_DEFAULT"] = "Вес товара по умолчанию (в килограммах)";
 $MESS["ESHOP_LOGISTIC_OPTIONS_WIDTH_DEFAULT"] = "Ширина товара по умолчанию (в сантиметрах)";
@@ -51,7 +54,8 @@ $MESS["ESHOP_LOGISTIC_OPTIONS_PRICE_EMPTY"] = "Заменить расчётну
 $MESS["ESHOP_LOGISTIC_OPTIONS_PRICE_HIDE"] = "Скрыть стоимость доставки";
 
 $MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_ACCESS"] = "Доступ и авторизация";
-$MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_BEHAVIOR"] = "Поведение и режимы";
+$MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_DIAGNOSTICS"] = "Диагностика";
+$MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_WIDGET"] = "Корзинный виджет";
 $MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_PACKAGE"] = "Габариты и вес по умолчанию";
 $MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_DISPLAY"] = "Адрес, ПВЗ и отображение ошибок";
 $MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_PAYMENT"] = "Способы оплаты";
@@ -63,27 +67,29 @@ $MESS["ESHOP_LOGISTIC_OPTIONS_COLLAPSE_ALL"] = "Свернуть всё";
 $MESS["ESHOP_LOGISTIC_OPTIONS_TAB2_NAME"] = "Описание установки";
 
 $MESS['ESHOP_LOGISTIC_OPTIONS_INSTALL_TITLE'] = 'Настройка модуля';
-$MESS['ESHOP_LOGISTIC_OPTIONS_INSTALL_DESC'] = "После установки модуля необходимо перейти на страницу настроек модуля «Настройки / Настройки модулей / Калькулятор доставки eShopLogistic» после чего ввести данные для авторизации (Ключ API), который берется в личном кабинете eShopLogistic.</br>
-В случае успешной авторизации будет выведен статус и текущий баланс учетной записи. 
-Ключ API для Яндекс карты является не обязательным параметром, однако может быть использован для получения статистики использования карты в личном кабинете Яндекс.</br>
-Режим «Корзинный виджет» - новый тип отображения списка доступных служб доставки. Для активации, переключите параметр в настройках модуля.
-Выберите способы оплаты Bitrix, соответствующие способам оплаты eShopLogistic: «Оплата по карте», «Наличные», «Безналичный расчет», «Предоплата». (Названия типов оплат можно сменить в ЛК EshopLogistic)
-";
+$MESS['ESHOP_LOGISTIC_OPTIONS_INSTALL_PATH'] = 'Настройки → Настройки продукта → Настройки модулей → Калькулятор доставки eShopLogistic';
+$MESS['ESHOP_LOGISTIC_OPTIONS_INSTALL_STEPS'] = [
+    'Возьмите ключ API в личном кабинете eShopLogistic и укажите его в настройках модуля. После успешной авторизации появятся статус и баланс учётной записи.',
+    'Если используете поиск ПВЗ на Яндекс Картах, укажите ключ API Яндекса. Статистика использования доступна в кабинете Яндекса.',
+    'Сопоставьте способы оплаты Битрикса со способами оплаты eShopLogistic: картой, наличными, безналичным расчётом и предоплатой. Их названия можно изменить в личном кабинете eShopLogistic.',
+];
+$MESS['ESHOP_LOGISTIC_OPTIONS_INSTALL_OPEN'] = 'Открыть настройки модуля';
 
 $MESS['ESHOP_LOGISTIC_OPTIONS_SETTING_TITLE'] = 'Настройка службы доставки';
-$MESS['ESHOP_LOGISTIC_OPTIONS_SETTING_DESC'] = "После установи модуля станет доступна для создания служба доставки «Калькулятор доставки eShopLogistic».</br>
-Для этого необходимо перейти в меню сайта «Магазин / Службы доставки» и в открывшемся окне в верхнем правом углу в выпадающем меню кнопки «Добавить» выбрать службу доставки «Калькулятор доставки eShopLogistic». </br>
-После сохранения доставки появится вкладка «Профили». В данной вкладке при нажатии на кнопку «Добавить профиль» появится список доступных служб доставки. Для вывода <span style='color: red'>нужных</span> служб доставки на странице оформления заказа необходимо установить соответствующие профили. </n>
-При установке модуля создается поле заказа «eShopLogistic ПВЗ» в котором сохраняется выбранный ПВЗ. Для добавления параметра ПВЗ в почтовый шаблон, используйте данный символьный код: #ESHOPLOGISTIC_PVZ#.</br>
-Для расчёта доставки сразу при загрузке корзины, нужно включить режим правки и нажать на редактирование поля оформления заказа (Редактировать параметры компонента). В появившемся окне найти поле: 'Когда рассчитывать доставки с внешними системами расчета' и выбрать в выпадающем списке значение: 'Рассчитывать сразу'.</br>
-Для скрытия отображение доставок с ошибками расчета, отредактируете параметры компонента (включите режим правки, на странице оформления заказа и выберите редактировать параметры компонента). Найдите параметр отображение доставок с ошибками расчета и выберете поле: 'не показывать'.
-";
+$MESS['ESHOP_LOGISTIC_OPTIONS_SETTING_PATH'] = 'Магазин → Службы доставки';
+$MESS['ESHOP_LOGISTIC_OPTIONS_SETTING_STEPS'] = [
+    'В меню «Добавить» выберите «Калькулятор доставки eShopLogistic» и сохраните службу.',
+    'Откройте вкладку «Профили» и нажмите «Добавить профиль». Выберите перевозчиков, которые должны отображаться при оформлении заказа.',
+    'Чтобы рассчитывать стоимость сразу при загрузке страницы, включите режим правки и откройте параметры компонента оформления заказа. В параметре «Когда рассчитывать доставки с внешними системами расчёта» выберите «Рассчитывать сразу».',
+    'Чтобы скрыть службы с ошибками расчёта, в параметрах того же компонента укажите «Не показывать» для доставок с ошибками расчёта.',
+];
+$MESS['ESHOP_LOGISTIC_OPTIONS_SETTING_OPEN'] = 'Открыть службы доставки';
+$MESS['ESHOP_LOGISTIC_OPTIONS_SETTING_PVZ'] = 'Выбранный пункт выдачи сохраняется в поле заказа «eShopLogistic ПВЗ». Чтобы вывести его в письме, добавьте этот код в почтовый шаблон.';
 
-$MESS['ESHOP_LOGISTIC_OPTIONS_MOMENTS_TITLE'] = 'Важные моменты';
-$MESS['ESHOP_LOGISTIC_OPTIONS_MOMENTS_DESC'] = "В работе модуля используется кэширование результатов расчёта стоимости и сроков, поэтому в случае, если вы произвели какие-то изменения в личном кабинете eShopLogistic, необходимо очистить кэш.</br>
- Настройки / Настройки продукта / Настройки модулей / Калькулятор доставки eShopLogistic: кнопка «Очистить кэш».</br>
- Для корректной работы виджета в режиме «Корзинный виджет», настройте службы доставки из пункта выше и обязательно добавьте ключ виджета в соответсвующие поле (Ключ widget).
- </br></br>";
+$MESS['ESHOP_LOGISTIC_OPTIONS_MOMENTS_CACHE_TITLE'] = 'Кэш расчётов';
+$MESS['ESHOP_LOGISTIC_OPTIONS_MOMENTS_CACHE_DESC'] = 'Модуль сохраняет результаты расчёта стоимости и сроков. После изменения настроек в кабинете eShopLogistic нажмите «Очистить кэш» в настройках модуля.';
+$MESS['ESHOP_LOGISTIC_OPTIONS_MOMENTS_WIDGET_TITLE'] = 'Корзинный виджет';
+$MESS['ESHOP_LOGISTIC_OPTIONS_MOMENTS_WIDGET_DESC'] = 'Настройте службы доставки и их профили, затем включите «Корзинный виджет» в настройках модуля и заполните поле «Ключ widget».';
 
 $MESS["ESHOP_LOGISTIC_OPTIONS_UNLOADING_TITLE"] = "Настройки выгрузки заказов";
 $MESS["ESHOP_LOGISTIC_OPTIONS_S_SDEK"] = "Код терминала (СДЭК)";
@@ -109,7 +115,7 @@ $MESS["ESHOP_LOGISTIC_OPTIONS_S_HOUSE"] = "Здание";
 $MESS["ESHOP_LOGISTIC_OPTIONS_S_ROOM"] = "Квартира / офис";
 $MESS["ESHOP_LOGISTIC_OPTIONS_STATUS_ORDER"] = "Настройка статусов";
 $MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_SENDER"] = "Данные отправителя";
-$MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_CARRIERS"] = "Настройки служб доставки";
+$MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_CARRIERS"] = "Настройки транспортных компаний";
 $MESS["ESHOP_LOGISTIC_OPTIONS_ADD_FIELD"] = "Дополнительные услуги";
 $MESS["ESHOP_LOGISTIC_OPTIONS_STATUS_UNLOADING"] = "Планировщик обновления статусов заказов";
 $MESS["ESHOP_LOGISTIC_OPTIONS_CRON_UNLOADING_STATUS"] = "Статусы заказов для работы агента";
@@ -145,20 +151,20 @@ $MESS["ESHOP_LOGISTIC_OPTIONS_COMBINE_PLACES_DIMENSIONS"] = "Габариты и
 $MESS["ESHOP_LOGISTIC_OPTIONS_COMBINE_PLACES_WEIGHT"] = "Вес итогового грузового места в кг";
 
 // Настройки по умолчанию для выгрузки по каждой ТК (вкладка "Настройки выгрузки заказов")
-$MESS["ESHOP_LOGISTIC_OPTIONS_TK_SDEK"] = "Настройки: СДЭК";
-$MESS["ESHOP_LOGISTIC_OPTIONS_TK_BOXBERRY"] = "Настройки: Boxberry";
-$MESS["ESHOP_LOGISTIC_OPTIONS_TK_YANDEX"] = "Настройки: Яндекс.Доставка";
-$MESS["ESHOP_LOGISTIC_OPTIONS_TK_FIVEPOST"] = "Настройки: 5POST";
-$MESS["ESHOP_LOGISTIC_OPTIONS_TK_DELLINE"] = "Настройки: Деловые линии";
-$MESS["ESHOP_LOGISTIC_OPTIONS_TK_KIT"] = "Настройки: Kit";
-$MESS["ESHOP_LOGISTIC_OPTIONS_TK_POSTRF"] = "Настройки: Почта России";
-$MESS["ESHOP_LOGISTIC_OPTIONS_TK_PECOM"] = "Настройки: ПЭК";
-$MESS["ESHOP_LOGISTIC_OPTIONS_TK_HALVA"] = "Настройки: Постаматы «Халва»";
-$MESS["ESHOP_LOGISTIC_OPTIONS_TK_BAIKAL"] = "Настройки: Байкал Сервис";
-$MESS["ESHOP_LOGISTIC_OPTIONS_TK_MAGNIT"] = "Настройки: Магнит Пост";
-$MESS["ESHOP_LOGISTIC_OPTIONS_TK_DPD"] = "Настройки: DPD";
-$MESS["ESHOP_LOGISTIC_OPTIONS_TK_SBERLOGISTICS"] = "Настройки: СберЛогистика";
-$MESS["ESHOP_LOGISTIC_OPTIONS_TK_POCHTALION"] = "Настройки: Фулфилмент «Почтальон»";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TK_SDEK"] = "СДЭК";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TK_BOXBERRY"] = "Boxberry";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TK_YANDEX"] = "Яндекс.Доставка";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TK_FIVEPOST"] = "5POST";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TK_DELLINE"] = "Деловые линии";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TK_KIT"] = "Kit";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TK_POSTRF"] = "Почта России";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TK_PECOM"] = "ПЭК";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TK_HALVA"] = "Постаматы «Халва»";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TK_BAIKAL"] = "Байкал Сервис";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TK_MAGNIT"] = "Магнит Пост";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TK_DPD"] = "DPD";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TK_SBERLOGISTICS"] = "СберЛогистика";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TK_POCHTALION"] = "Фулфилмент «Почтальон»";
 
 $MESS["ESHOP_LOGISTIC_OPTIONS_TKD_PAYMENT_TYPE"] = "Способ оплаты заказа по умолчанию";
 $MESS["ESHOP_LOGISTIC_OPTIONS_TKD_PAYMENT_NONE"] = "-- Не выбрано --";
@@ -258,3 +264,30 @@ $MESS["ESHOP_LOGISTIC_OPTIONS_SENDER_CITIES_TITLE"] = "Дополнительн�
 $MESS["ESHOP_LOGISTIC_OPTIONS_SENDER_CITIES_HINT"] = "Города из этого списка можно выбрать в параметре «Город-отправитель» профиля доставки (вкладка «Город-отправитель» в настройках профиля). Создайте несколько профилей одной службы с разными городами - покупатель увидит при оформлении заказа стоимость доставки из каждого города. Профиль с городом «По умолчанию» считается от города, указанного на ключе в личном кабинете eShopLogistic. В режиме корзинного виджета eShopLogistic профили не нужны: покупатель выбирает город отправки из этого списка прямо в окне виджета (первым идёт город из личного кабинета).";
 $MESS["ESHOP_LOGISTIC_OPTIONS_SENDER_CITIES_PLACEHOLDER"] = "Название города";
 $MESS["ESHOP_LOGISTIC_OPTIONS_SENDER_CITIES_FIND"] = "Найти";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TK_INTEGRAL"] = "Интеграл";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TKD_VARIANT"] = "Вариант доставки по умолчанию";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TKD_PACKING"] = "Упаковка по умолчанию";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TKD_RECEIVER_LAST_NAME"] = "Фамилия получателя";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TKD_RECEIVER_LEGAL"] = "Тип получателя";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TKD_RECEIVER_TYPE"] = "Тип получателя";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TKD_RECEIVER_COMPANY"] = "Название компании получателя";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TKD_RECEIVER_INN"] = "ИНН получателя";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TKD_RECEIVER_KPP"] = "КПП получателя";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TKD_RECEIVER_UNP"] = "УНП получателя";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TKD_RECEIVER_BIN"] = "БИН получателя";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TKD_RECEIVER_PASSPORT_SERIES"] = "Серия паспорта получателя";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TKD_RECEIVER_PASSPORT_NUMBER"] = "Номер паспорта получателя";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TKD_SENDER_COMPANY"] = "Название компании отправителя";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TKD_PRINT_PAPER"] = "Формат печати этикеток";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TKD_MERGE_SECTION"] = "Объединение грузовых мест";
+$MESS["ESHOP_LOGISTIC_OPTIONS_EXPORT_ACTIONS"] = "Автоматические действия";
+$MESS["ESHOP_LOGISTIC_OPTIONS_AFTER_EXPORT"] = "После выгрузки в ТК сменить статус заказа на";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TKD_RECEIVER_OPF"] = "ОПФ получателя (для юр. лиц)";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TKD_PRINT_COUNT_YANDEX"] = "Количество наклеек на странице";
+$MESS["ESHOP_LOGISTIC_OPTIONS_TKD_PRINT_COUNTS_YANDEX"] = [
+    '' => '— Не выбрано —',
+    'one' => 'Одна наклейка на странице',
+    'many' => 'Максимум наклеек на странице',
+];
+
+$MESS["ESHOP_LOGISTIC_OPTIONS_TKD_FREIGHT_SEARCH"] = "Найти";

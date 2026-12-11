@@ -184,10 +184,13 @@ function handleDropZoneLeave(event) {
 }
 
 function createDeleteButton() {
-    var button = document.createElement('span');
+    var button = document.createElement('button');
 
+    button.type = 'button';
     button.className = 'sortable-delete';
-    button.textContent = 'x';
+    button.title = BX.message('ESHOP_LOGISTIC_SETTINGS_STATUS_REMOVE');
+    button.setAttribute('aria-label', button.title);
+    button.textContent = '\u00d7';
     button.addEventListener('click', function () {
         sortableDelete(button);
     });
@@ -305,8 +308,8 @@ BX.ready(function () {
     fixedSourceContainers = getFixedSourceContainers();
 
     for (var i = 0; i < managedContainers.length; i++) {
-        managedContainers[i].addEventListener('dragstart', rememberDraggedItem);
-        managedContainers[i].addEventListener('dragend', resetDragState);
+        managedContainers[i].addEventListener('dragstart', rememberDraggedItem, true);
+        managedContainers[i].addEventListener('dragend', resetDragState, true);
         managedContainers[i].addEventListener('dragover', blockInvalidDrop, true);
         managedContainers[i].addEventListener('dragenter', blockInvalidDrop, true);
         managedContainers[i].addEventListener('dragleave', handleDropZoneLeave, true);
@@ -322,14 +325,8 @@ BX.ready(function () {
     syncStatusForm();
 });
 
-// Страница настроек модуля перерисовывается поверх плоских таблиц, которые рисует
-// нативный __AdmSettingsDrawList (сам он не умеет ни вкладки, ни свёртывание секций,
-// ни поиск). Всё ниже — надстройка над готовым DOM: группировка полей каждой ТК по
-// вкладкам служб доставки, сворачиваемые секции (аккордеон) и живой поиск по полям.
 BX.ready(function () {
-    Array.prototype.slice.call(document.querySelectorAll('table.edit-table')).forEach(function (table) {
-        initSettingsTable(table);
-    });
+    document.querySelectorAll('#edit table.edit-table, #unloading table.edit-table').forEach(initSettingsTable);
 });
 
 function initSettingsTable(table) {
@@ -337,18 +334,18 @@ function initSettingsTable(table) {
     convertTimeFields(table);
     convertDateFields(table);
 
-    var carrier = buildCarrierTabs(table);
-    var sections = buildSections(table, carrier);
+    buildCarrierTabs(table);
+    wireFreightSearch(table);
+    var sections = buildSettingsCards(table);
 
-    wireAccordion(sections, carrier);
-    wireToolbar(table, sections, carrier);
-    wireVisibilityRules(table, carrier);
+    wireToolbar(table, sections);
+    wireVisibilityRules(table);
 }
 
 // Настройки модуля рендерятся через __AdmSettingsDrawList (bitrix/modules/main/admin/settings.php),
 // который умеет только text/checkbox/selectbox/... — нативного type=time там нет. Поля времени
 // заявлены как обычный "text" (см. options.php), здесь донастраиваем их в реальный time-picker.
-var ESL_TIME_FIELDS = ['sender-time-from-delline', 'sender-time-to-delline'];
+var ESL_TIME_FIELDS = ['sender-time-from-delline', 'sender-time-to-delline', 'sender-time-from-baikal', 'sender-time-to-baikal'];
 
 function convertTimeFields(table) {
     ESL_TIME_FIELDS.forEach(function (name) {
@@ -375,9 +372,13 @@ function convertDateFields(table) {
 // совпадении с которым перечисленные поля показываются, иначе скрываются. Поля
 // адресуются по name, как и везде в этом файле (совпадает с ключом настройки).
 var ESL_VISIBILITY_RULES = [
-    // СДЭК: "Габариты итогового места" и "Вес итогового места" имеют смысл только при
-    // включённом "Объединить все места" (см. Iframe.php:981-990).
-    { controller: 'combine-places-apply-sdek', values: ['1'], targets: ['combine-places-dimensions-sdek', 'combine-places-weight-sdek'] },
+    { controller: 'sender-org-type-pecom', values: ['1', '2'], targets: [
+        'sender-identity-type-pecom', 'sender-identity-series-pecom', 'sender-identity-number-pecom',
+        'sender-identity-date-pecom', 'sender-identity-first-name-pecom', 'sender-identity-last-name-pecom',
+        'sender-identity-patronymic-pecom'
+    ] },
+    { controller: 'sender-org-type-pecom', values: ['3'], targets: ['sender-requisites-name-pecom', 'sender-requisites-inn-pecom'] },
+    { controller: 'receiver-legal-delline', values: ['3', '2'], targets: ['receiver-type-delline'] },
     // Байкал Сервис: юрлицо -> реквизиты организации, физлицо -> серия/номер
     // документа (см. Iframe.php:1871-1945, группы sender-org-baikal / sender-identity-baikal).
     { controller: 'sender-type-baikal', values: ['1'], targets: ['sender-org-form-baikal', 'sender-company-baikal', 'sender-inn-baikal', 'sender-kpp-baikal'] },
@@ -388,6 +389,20 @@ var ESL_VISIBILITY_RULES = [
     { controller: 'frame_lib', values: ['1'], targets: ['widget_key', '.esl-sitekeys-wrap'] }
 ];
 
+function eslApplyCarrierVisibility(table) {
+    table.querySelectorAll('[name^="combine-places-apply-"], [name^="payment_type-"]').forEach(function (field) {
+        var targets = field.type === 'checkbox'
+            ? ['dimensions', 'weight'].map(function (suffix) { return field.name.replace('-apply-', '-' + suffix + '-'); })
+            : [field.name.replace('payment_type-', 'take-payment-default-')];
+        targets.forEach(function (name) {
+            var target = table.querySelector('[name="' + name + '"]');
+            if (target) {
+                target.closest('tr').hidden = field.type === 'checkbox' ? !field.checked : field.value !== 'already_paid';
+            }
+        });
+    });
+}
+
 function eslControllerValue(el) {
     if (!el) {
         return null;
@@ -395,77 +410,35 @@ function eslControllerValue(el) {
     return el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value;
 }
 
-// Строка может принадлежать вкладке ТК (см. buildCarrierTabs), а может быть общим
-// полем вне вкладок (например "Данные отправителя") — ищем её группу перебором, чтобы
-// eslApplyVisibilityRules могла отличить одно от другого.
-function eslRowCarrierGroup(groups, row) {
-    if (!groups) {
-        return null;
-    }
-    for (var i = 0; i < groups.length; i++) {
-        if (groups[i].rows.indexOf(row) !== -1) {
-            return groups[i];
-        }
-    }
-    return null;
-}
-
-// Вызывается повторно при каждом показе строк (переключение вкладки ТК,
-// разворачивание секции) — иначе tabs/accordion затирают скрытое правилами состояние
-// плоским "display = ''" для всех строк своей группы.
-//
-// groups/activeGroup — вкладки ТК и текущая активная (см. buildCarrierTabs), либо null,
-// если вызов не привязан к какой-то конкретной вкладке (например, разворачивание
-// секции "Данные отправителя", не содержащей вкладок). Раньше вызов с activeGroup=null
-// снимал всякую защиту: проверка "match && activeGroup && ..." при null всегда ложна,
-// и правило "показать" пробивало скрытие чужой, но структурно совпадающей по имени
-// вкладки насквозь — например, поля организации Байкал Сервис оставались видимыми при
-// разворачивании секции "Данные отправителя", хотя сама вкладка "Настройки служб
-// доставки" оставалась свёрнутой. Теперь принадлежность строки какой-либо вкладке ТК
-// проверяется всегда (через groups), а activeGroup лишь определяет, какая из них
-// считается активной — понятия "не в контексте вкладок" достаточно, чтобы держать
-// строки остальных вкладок скрытыми. Страница настроек рендерит несколько
-// <table class="edit-table"> (по одной на под-вкладку админки), поэтому лукап
-// контроллера/целевых полей всегда скопирован конкретной таблицей.
-// Скрытие (match=false) применяем всегда — оно безопасно независимо от активной вкладки.
-function eslApplyVisibilityRules(table, groups, activeGroup) {
+function eslApplyVisibilityRules(table) {
     ESL_VISIBILITY_RULES.forEach(function (rule) {
         var controller = table.querySelector('[name="' + rule.controller + '"]');
         if (!controller) {
             return;
         }
-        var match = rule.values.indexOf(eslControllerValue(controller)) !== -1;
+        var visible = rule.values.indexOf(eslControllerValue(controller)) !== -1;
         rule.targets.forEach(function (targetName) {
-            // Цель — name поля, либо CSS-класс (с точки) для блоков без собственного name.
             var target = table.querySelector(targetName.charAt(0) === '.' ? targetName : '[name="' + targetName + '"]');
             var row = target && target.closest('tr');
-            if (!row) {
-                return;
+            if (row) {
+                row.hidden = !visible;
             }
-            var owningGroup = eslRowCarrierGroup(groups, row);
-            if (match && owningGroup && owningGroup !== activeGroup) {
-                return;
-            }
-            row.style.display = match ? '' : 'none';
         });
     });
 }
 
-function wireVisibilityRules(table, carrier) {
-    var bound = {};
-    ESL_VISIBILITY_RULES.forEach(function (rule) {
-        if (bound[rule.controller]) {
-            return;
+function wireVisibilityRules(table) {
+    table.addEventListener('change', function (event) {
+        var name = event.target.name || '';
+        if (ESL_VISIBILITY_RULES.some(function (rule) { return rule.controller === name; })) {
+            eslApplyVisibilityRules(table);
         }
-        bound[rule.controller] = true;
-        var controller = table.querySelector('[name="' + rule.controller + '"]');
-        if (controller) {
-            controller.addEventListener('change', function () {
-                eslApplyVisibilityRules(table, carrier ? carrier.groups : null, carrier ? carrier.getActive() : null);
-            });
+        if (name.indexOf('combine-places-apply-') === 0 || name.indexOf('payment_type-') === 0) {
+            eslApplyCarrierVisibility(table);
         }
     });
-    eslApplyVisibilityRules(table, carrier ? carrier.groups : null, carrier ? carrier.getActive() : null);
+    eslApplyVisibilityRules(table);
+    eslApplyCarrierVisibility(table);
 }
 
 // Кнопки вида "Поиск терминала" рендерятся options.php отдельной строкой (см.
@@ -485,178 +458,233 @@ function relocateInlineButtons(table) {
     });
 }
 
-// Строки настроек каждой ТК рендерятся плоским списком между служебными
-// маркерами-границами и подписями служб, которые options.php вставил в заголовочные
-// строки (см. $transportOptions в options.php) — группируем их по службам на лету и
-// рисуем поверх обычную панель вкладок.
+function wireFreightSearch(table) {
+    table.querySelectorAll('.esl-freight-search').forEach(function (button) {
+        var target = table.querySelector('[name="' + button.dataset.target + '"]');
+        if (!target) {
+            return;
+        }
+
+        var picker = document.createElement('div');
+        picker.className = 'esl-freight-picker';
+        picker.hidden = true;
+        var query = document.createElement('input');
+        query.type = 'search';
+        query.setAttribute('aria-label', BX.message('ESHOP_LOGISTIC_SETTINGS_FREIGHT_QUERY'));
+        query.placeholder = BX.message('ESHOP_LOGISTIC_SETTINGS_FREIGHT_QUERY');
+        var submit = document.createElement('button');
+        submit.type = 'button';
+        submit.textContent = button.textContent;
+        var results = document.createElement('div');
+        results.setAttribute('aria-live', 'polite');
+        picker.append(query, submit, results);
+        button.parentNode.appendChild(picker);
+        button.setAttribute('aria-expanded', 'false');
+
+        button.addEventListener('click', function () {
+            picker.hidden = !picker.hidden;
+            button.setAttribute('aria-expanded', String(!picker.hidden));
+            if (!picker.hidden) {
+                query.focus();
+            }
+        });
+
+        function search() {
+            if (!query.value.trim() || submit.disabled) {
+                return;
+            }
+            submit.disabled = true;
+            results.textContent = BX.message('ESHOP_LOGISTIC_SETTINGS_SENDER_CITIES_SEARCHING');
+            BX.ajax.runAction('eshoplogistic:delivery.api.AjaxHandler.searchFreight', {
+                data: { service: button.dataset.service, query: query.value }
+            }).then(function (response) {
+                submit.disabled = false;
+                results.textContent = response.data.length ? '' : BX.message('ESHOP_LOGISTIC_SETTINGS_FREIGHT_EMPTY');
+                response.data.forEach(function (entry) {
+                    var item = document.createElement('button');
+                    item.type = 'button';
+                    item.textContent = entry.name;
+                    item.addEventListener('click', function () {
+                        target.value = entry.code;
+                        picker.hidden = true;
+                        button.setAttribute('aria-expanded', 'false');
+                        target.focus();
+                    });
+                    results.appendChild(item);
+                });
+            }, function () {
+                submit.disabled = false;
+                results.textContent = BX.message('ESHOP_LOGISTIC_SETTINGS_FREIGHT_ERROR');
+            });
+        }
+        submit.addEventListener('click', search);
+        query.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                search();
+            }
+        });
+    });
+}
+
 function buildCarrierTabs(table) {
     var startMarker = table.querySelector('#esl-carriers-boundary-start');
     var endMarker = table.querySelector('#esl-carriers-boundary-end');
     if (!startMarker || !endMarker) {
-        return null;
+        return;
     }
     var startRow = startMarker.closest('tr');
     var endRow = endMarker.closest('tr');
-    if (!startRow || !endRow) {
-        return null;
-    }
+    var tabsRow = document.createElement('tr');
+    var cell = tabsRow.insertCell();
+    cell.colSpan = 2;
+    var layout = document.createElement('div');
+    layout.className = 'esl-carrier-layout';
+    var navigation = document.createElement('div');
+    navigation.className = 'esl-carrier-tabs';
+    navigation.setAttribute('role', 'tablist');
+    navigation.setAttribute('aria-orientation', 'vertical');
+    navigation.setAttribute('aria-labelledby', 'esl-carriers-title');
+    var panels = document.createElement('div');
+    layout.append(navigation, panels);
+    cell.appendChild(layout);
 
     var groups = [];
-    var current = null;
+    var fields;
     var row = startRow.nextElementSibling;
     while (row && row !== endRow) {
         var next = row.nextElementSibling;
-        var headingSpan = row.querySelector('.esl-carrier-heading[data-esl-service]');
-        if (headingSpan) {
-            current = {
-                service: headingSpan.getAttribute('data-esl-service'),
-                label: headingSpan.textContent.replace(/^.*?:\s*/, ''),
-                rows: []
-            };
-            groups.push(current);
-            row.style.display = 'none';
-        } else if (current) {
-            current.rows.push(row);
+        var marker = row.querySelector('.esl-carrier-heading');
+        if (marker) {
+            var label = marker.textContent;
+            var id = 'esl-carrier-' + marker.dataset.eslService;
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'esl-carrier-tab';
+            button.id = id + '-tab';
+            button.setAttribute('role', 'tab');
+            button.setAttribute('aria-controls', id);
+            button.textContent = label;
+            navigation.appendChild(button);
+
+            var panel = document.createElement('section');
+            panel.id = id;
+            panel.setAttribute('role', 'tabpanel');
+            panel.setAttribute('aria-labelledby', button.id);
+            var heading = document.createElement('h3');
+            heading.textContent = label;
+            var fieldTable = document.createElement('table');
+            fieldTable.className = 'esl-fields esl-carrier-fields';
+            fields = fieldTable.createTBody();
+            panel.append(heading, fieldTable);
+            panels.appendChild(panel);
+            groups.push({ button: button, panel: panel });
+            row.remove();
+        } else if (fields) {
+            prepareSettingRow(row);
+            fields.appendChild(row);
         }
         row = next;
     }
-    startRow.style.display = 'none';
-    endRow.style.display = 'none';
     if (!groups.length) {
-        return null;
+        return;
     }
 
-    var tabsRow = document.createElement('tr');
-    var tabsCell = document.createElement('td');
-    tabsCell.colSpan = 2;
-    var bar = document.createElement('div');
-    bar.className = 'esl-carrier-tabs';
-
-    var active = groups[0];
-
-    function activate(targetGroup) {
-        var targetBtn = null;
-        groups.forEach(function (g) {
-            g.rows.forEach(function (r) { r.style.display = 'none'; });
+    function activate(index) {
+        groups.forEach(function (group, position) {
+            var active = position === index;
+            group.button.setAttribute('aria-selected', String(active));
+            group.button.tabIndex = active ? 0 : -1;
+            group.panel.hidden = !active;
         });
-        bar.querySelectorAll('.esl-carrier-tab').forEach(function (b) {
-            b.classList.remove('esl-carrier-tab--active');
-            if (b.__eslGroup === targetGroup) {
-                targetBtn = b;
-            }
-        });
-        targetGroup.rows.forEach(function (r) { r.style.display = ''; });
-        if (targetBtn) {
-            targetBtn.classList.add('esl-carrier-tab--active');
-        }
-        active = targetGroup;
-        eslApplyVisibilityRules(table, groups, targetGroup);
     }
 
-    groups.forEach(function (g, i) {
-        var btn = document.createElement('a');
-        btn.href = 'javascript:void(0)';
-        btn.className = 'esl-carrier-tab' + (i === 0 ? ' esl-carrier-tab--active' : '');
-        btn.__eslGroup = g;
-
-        var badge = document.createElement('span');
-        badge.className = 'esl-carrier-tab-badge';
-        badge.textContent = g.label.replace(/[^0-9A-Za-z\u0410-\u044F\u0401\u0451]/g, '').slice(0, 2).toUpperCase() || '?';
-        btn.appendChild(badge);
-
-        var text = document.createElement('span');
-        text.textContent = g.label;
-        btn.appendChild(text);
-
-        btn.addEventListener('click', function () { activate(g); });
-        bar.appendChild(btn);
-        g.rows.forEach(function (r) { r.style.display = (i === 0 ? '' : 'none'); });
-    });
-
-    tabsCell.appendChild(bar);
-    tabsRow.appendChild(tabsCell);
-    startRow.parentNode.insertBefore(tabsRow, startRow.nextSibling);
-
-    return {
-        groups: groups,
-        tabsRow: tabsRow,
-        startRow: startRow,
-        endRow: endRow,
-        activate: activate,
-        getActive: function () { return active; }
-    };
-}
-
-// Разбивает строки таблицы на сворачиваемые секции по заголовкам вида
-// <span class="esl-section-heading">, которые options.php расставил между блоками
-// связанных полей. Секция, содержащая панель вкладок служб доставки, помечается
-// ссылкой на carrier — её раскрытие/схлопывание работает как с единым целым.
-function buildSections(table, carrier) {
-    var sections = [];
-    var current = null;
-    var rows = Array.prototype.slice.call(table.rows);
-
-    rows.forEach(function (row) {
-        var headingSpan = row.classList.contains('heading') ? row.querySelector('.esl-section-heading') : null;
-        if (headingSpan) {
-            current = { headingRow: row, headingSpan: headingSpan, rows: [], carrier: null, collapsed: false };
-            sections.push(current);
-            return;
-        }
-        if (current) {
-            current.rows.push(row);
-        }
-    });
-
-    sections.forEach(function (section) {
-        if (carrier && section.rows.indexOf(carrier.tabsRow) !== -1) {
-            section.carrier = carrier;
-        }
-    });
-
-    return sections;
-}
-
-function collapseSection(section) {
-    section.rows.forEach(function (r) { r.style.display = 'none'; });
-    section.headingRow.classList.add('esl-collapsed');
-    section.collapsed = true;
-}
-
-// carrier — вкладки ТК той же таблицы (см. buildCarrierTabs), нужны даже при
-// разворачивании секции БЕЗ вкладок ("Данные отправителя" и т.п.): поля вроде
-// организации Байкал Сервис относятся к другой, всё ещё свёрнутой вкладке "Настройки
-// служб доставки", и без этого carrier eslApplyVisibilityRules не может отличить их от
-// обычных общих полей — см. комментарий у eslApplyVisibilityRules.
-function expandSection(section, carrier) {
-    if (section.carrier) {
-        section.carrier.tabsRow.style.display = '';
-        // activate() уже переприменяет правила видимости для активной вкладки —
-        // повторный безусловный вызов ниже без контекста вкладки только что
-        // проставленное скрытие бы затёр.
-        section.carrier.activate(section.carrier.getActive());
-    } else {
-        section.rows.forEach(function (r) { r.style.display = ''; });
-        eslApplyVisibilityRules(section.headingRow.closest('table'), carrier ? carrier.groups : null, carrier ? carrier.getActive() : null);
-    }
-    section.headingRow.classList.remove('esl-collapsed');
-    section.collapsed = false;
-}
-
-function wireAccordion(sections, carrier) {
-    sections.forEach(function (section) {
-        section.headingRow.classList.add('esl-collapsible');
-        section.headingRow.addEventListener('click', function () {
-            if (section.collapsed) {
-                expandSection(section, carrier);
+    groups.forEach(function (group, index) {
+        group.button.addEventListener('click', function () { activate(index); });
+        group.button.addEventListener('keydown', function (event) {
+            var offset = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+            var nextIndex = index;
+            if (offset) {
+                nextIndex = (index + offset + groups.length) % groups.length;
+            } else if (event.key === 'Home') {
+                nextIndex = 0;
+            } else if (event.key === 'End') {
+                nextIndex = groups.length - 1;
             } else {
-                collapseSection(section);
+                return;
             }
+            event.preventDefault();
+            activate(nextIndex);
+            groups[nextIndex].button.focus();
         });
     });
+    activate(0);
+
+    startRow.replaceWith(tabsRow);
+    endRow.remove();
 }
 
-function wireToolbar(table, sections, carrier) {
+function prepareSettingRow(row) {
+    if (row.cells.length !== 2) {
+        row.classList.add('esl-field-wide');
+        return;
+    }
+
+    var input = row.cells[1].querySelector('input, select, textarea');
+    if (!input || input.type === 'hidden') {
+        return;
+    }
+
+    if (input.name === 'status-form') {
+        row.hidden = true;
+        return;
+    }
+
+    row.classList.add(input.type === 'checkbox' ? 'esl-field-toggle' : 'esl-field-control');
+    var cell = row.cells[0];
+    var label = cell.querySelector('label');
+    if (!label) {
+        label = document.createElement('label');
+        while (cell.firstChild && cell.firstChild.nodeType === Node.TEXT_NODE) {
+            label.appendChild(cell.firstChild);
+        }
+        cell.prepend(label);
+    }
+    input.id = input.id || 'esl-setting-' + input.name;
+    label.htmlFor = input.id;
+}
+
+// Keep Bitrix's original controls in the form so values and widget handlers survive regrouping.
+function buildSettingsCards(table) {
+    var cards = [];
+    var fields;
+    Array.from(table.rows).forEach(function (row) {
+        var heading = row.querySelector('.esl-section-heading');
+        if (heading) {
+            var card = document.createElement('details');
+            card.className = 'esl-settings-card';
+            card.open = true;
+            var summary = document.createElement('summary');
+            var tableFields = document.createElement('table');
+            tableFields.className = 'esl-fields esl-card-fields';
+            fields = tableFields.createTBody();
+
+            summary.appendChild(heading);
+            card.append(summary, tableFields);
+            row.className = 'esl-settings-card-row';
+            row.cells[0].replaceChildren(card);
+            cards.push(card);
+        } else if (fields) {
+            prepareSettingRow(row);
+            fields.appendChild(row);
+        }
+    });
+    table.classList.add('esl-settings-layout');
+
+    return cards;
+}
+
+function wireToolbar(table, sections) {
     var toolbar = table.querySelector('[data-esl-toolbar]');
     if (!toolbar) {
         return;
@@ -664,17 +692,29 @@ function wireToolbar(table, sections, carrier) {
 
     var expandBtn = toolbar.querySelector('[data-esl-action="expand-all"]');
     var collapseBtn = toolbar.querySelector('[data-esl-action="collapse-all"]');
+    if (!expandBtn || !collapseBtn) {
+        return;
+    }
 
-    if (expandBtn) {
-        expandBtn.addEventListener('click', function () {
-            sections.forEach(function (section) { expandSection(section, carrier); });
+    function syncActions() {
+        expandBtn.setAttribute('aria-disabled', String(sections.every(function (card) { return card.open; })));
+        collapseBtn.setAttribute('aria-disabled', String(sections.every(function (card) { return !card.open; })));
+    }
+
+    function setAll(button, open) {
+        button.addEventListener('click', function () {
+            if (button.getAttribute('aria-disabled') === 'true') {
+                return;
+            }
+            sections.forEach(function (card) { card.open = open; });
+            syncActions();
         });
     }
-    if (collapseBtn) {
-        collapseBtn.addEventListener('click', function () {
-            sections.forEach(collapseSection);
-        });
-    }
+
+    setAll(expandBtn, true);
+    setAll(collapseBtn, false);
+    sections.forEach(function (card) { card.addEventListener('toggle', syncActions); });
+    syncActions();
 }
 
 // Панель приоритета источников габарита (options.php: eslDimensionPriorityField) —
@@ -761,6 +801,7 @@ function eslDimRenderAxis(axis) {
 
         var unit = document.createElement('select');
         unit.className = 'esl-dimpriority__row-unit';
+        unit.setAttribute('aria-label', BX.message('ESHOP_LOGISTIC_SETTINGS_DIM_UNIT_LABEL'));
         ['mm', 'cm'].forEach(function (u) {
             var opt = document.createElement('option');
             opt.value = u;

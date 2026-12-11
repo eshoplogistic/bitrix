@@ -103,3 +103,11 @@ $MESS["ADDFIELDS_passport_number"] = "Номер документа получа
 $MESS["ADDFIELDS_passport_date_of_issue"] = "Дата выдачи документа";
 $MESS["ADDFIELDS_simplified_issuance"] = "Выдача по СМС";
 $MESS["SENDER_CITY_FROM_PROFILE"] = "Доставка по этому заказу рассчитана из этого города (не из города в настройках отправителя). Укажите адрес или терминал отправки в этом городе.";
+
+$MESS['RECEIVER_EMAIL'] = 'E-mail получателя';
+$MESS['RECEIVER_DISTRICT'] = 'Район получателя';
+$MESS['RECEIVER_CITY_FIAS'] = 'Код ФИАС населённого пункта получателя';
+$MESS['FIVEPOST_WAREHOUSE'] = 'Код вашего склада в системе 5POST';
+$MESS['COMBINE_PLACES_TITLE'] = 'Объединение грузовых мест';
+
+$MESS['CARRIER_ORDER_ID'] = 'Номер заказа для ТК';

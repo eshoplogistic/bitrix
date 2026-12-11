@@ -56,6 +56,8 @@ class Config
 			'delline_term'  =>  'Eshoplogistic\Delivery\Profile\DellineTerminal',
 			'dpd_door'      =>  'Eshoplogistic\Delivery\Profile\DpdDoor',
 			'dpd_term'      =>  'Eshoplogistic\Delivery\Profile\DpdTerminal',
+			'integral_door' => 'Eshoplogistic\Delivery\Profile\IntegralDoor',
+			'integral_term' => 'Eshoplogistic\Delivery\Profile\IntegralTerminal',
 			'iml_door'      =>  'Eshoplogistic\Delivery\Profile\ImlDoor',
 			'iml_term'      =>  'Eshoplogistic\Delivery\Profile\ImlTerminal',
 			'pecom_door'    =>  'Eshoplogistic\Delivery\Profile\PecomDoor',
@@ -98,6 +100,8 @@ class Config
 			'delline_term'  => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_DELLINE_TERMINAL"),
 			'dpd_door'      => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_DPD_DOOR"),
 			'dpd_term'      => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_DPD_TERMINAL"),
+			'integral_door' => Loc::getMessage('ESHOP_LOGISTIC_PROFILELIST_INTEGRAL_DOOR'),
+			'integral_term' => Loc::getMessage('ESHOP_LOGISTIC_PROFILELIST_INTEGRAL_TERMINAL'),
 			'pecom_door'    => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_PECOM_DOOR"),
 			'pecom_term'    => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_PECOM_TERMINAL"),
 			'postrf_term'   => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_POSTRF_TERMINAL"),
@@ -150,6 +154,8 @@ class Config
 			'\Eshoplogistic\Delivery\Profile\DellineTerminal' => $path.'/lib/profile/dellineterminal.php',
 			'\Eshoplogistic\Delivery\Profile\DpdDoor' => $path.'/lib/profile/dpddoor.php',
 			'\Eshoplogistic\Delivery\Profile\DpdTerminal' => $path.'/lib/profile/dpdterminal.php',
+			'\Eshoplogistic\Delivery\Profile\IntegralDoor' => $path.'/lib/profile/integraldoor.php',
+			'\Eshoplogistic\Delivery\Profile\IntegralTerminal' => $path.'/lib/profile/integralterminal.php',
 			'\Eshoplogistic\Delivery\Profile\ImlDoor' => $path.'/lib/profile/imldoor.php',
 			'\Eshoplogistic\Delivery\Profile\ImlTerminal' => $path.'/lib/profile/imlterminal.php',
 			'\Eshoplogistic\Delivery\Profile\PecomDoor' => $path.'/lib/profile/pecomdoor.php',
@@ -214,16 +220,17 @@ class Config
 	// службы, для которой поле убрали из интерфейса. СберЛогистику и Почталион МойСклад
 	// вообще не поддерживает — сравнивать не с чем, для них поведение не меняем.
 	const CARRIER_FEATURE_SCOPE = array(
-		'pickup_terminal'  => array('sdek', 'boxberry', 'yandex', 'delline', 'kit', 'pecom', 'baikal', 'dpd', 'sberlogistics', 'pochtalion'),
-		'type_price_null'  => array('sdek', 'boxberry', 'yandex', 'fivepost', 'delline', 'kit', 'postrf', 'pecom', 'sberlogistics', 'pochtalion'),
-		'take_payment'     => array('sdek', 'yandex', 'fivepost', 'postrf', 'sberlogistics', 'pochtalion'),
-		'combine_places'   => array('sdek', 'sberlogistics', 'pochtalion'),
+		'pickup_terminal'  => array('sdek', 'boxberry', 'yandex', 'delline', 'kit', 'pecom', 'baikal', 'magnit', 'dpd', 'integral', 'sberlogistics', 'pochtalion'),
+		'type_price_null'  => array('sdek', 'boxberry', 'yandex', 'fivepost', 'delline', 'kit', 'postrf', 'pecom', 'dpd', 'sberlogistics', 'pochtalion'),
+		'take_payment'     => array('sdek', 'yandex', 'fivepost', 'postrf', 'dpd', 'sberlogistics', 'pochtalion'),
+		'combine_places'   => array('sdek', 'yandex', 'fivepost', 'postrf', 'delline', 'baikal', 'kit', 'magnit', 'dpd', 'integral', 'sberlogistics', 'pochtalion'),
+		'sender_company'   => array('delline', 'kit', 'halva', 'magnit', 'integral'),
 		'seller'           => array('sdek', 'sberlogistics', 'pochtalion'),
 		// Отдельный список — источник другой (unloading.html.php, сама форма выгрузки
 		// заказа у МойСклад, а не Iframe.php с настройками): там блок "Способ отгрузки
 		// в ТК" / "Код терминала" скрыт целиком только у 5Post и Почты России — у Magnit
 		// он показывается, хотя дефолта в настройках для него нет (см. 'pickup_terminal').
-		'pickup_select'    => array('sdek', 'boxberry', 'yandex', 'delline', 'kit', 'pecom', 'halva', 'baikal', 'magnit', 'dpd', 'sberlogistics', 'pochtalion'),
+		'pickup_select'    => array('sdek', 'boxberry', 'yandex', 'delline', 'kit', 'pecom', 'halva', 'baikal', 'magnit', 'dpd', 'integral', 'sberlogistics', 'pochtalion'),
 	);
 
 	/** Доступна ли фича (см. CARRIER_FEATURE_SCOPE) для данной службы доставки

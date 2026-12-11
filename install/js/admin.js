@@ -9,7 +9,7 @@ var ESL_UNLOADING_VISIBILITY_RULES = [
     // Улица/дом/квартира получателя имеют смысл только при доставке курьером до двери.
     // "delivery[location_to][comment]" рендерится только для Байкал Сервиса (см.
     // exportfileds.php) — на других ТК этого поля в форме просто нет, скрывать нечего.
-    { controller: 'delivery_type', values: ['door'], targets: ['receiver-street', 'receiver-house', 'receiver-room', 'delivery[location_to][comment]'] },
+    { controller: 'delivery_type', values: ['door'], targets: ['receiver-street', 'receiver-house', 'receiver-room', 'delivery[location_to][comment]', 'receiver-district'] },
     // Габариты/вес итогового места имеют смысл только если места объединяются в одно.
     { controller: 'order[combine_places][apply]', values: ['1'], targets: ['order[combine_places][dimensions]', 'order[combine_places][weight]'] },
     // "Сами привезём на терминал" (0) — нужен код терминала отгрузки (см. unloading.php:
@@ -19,15 +19,15 @@ var ESL_UNLOADING_VISIBILITY_RULES = [
     { controller: 'pick_up', values: ['1'], targets: ['sender-region', 'sender-city', 'sender-street', 'sender-house', 'sender-room'] },
     // ПЭК: юрлицо/ИП отправителя — нужен документ представителя, физлицо — реквизиты
     // организации не нужны, зато нужны собственные ФИО (см. Iframe.php / ExportFileds.php МойСклад).
-    { controller: 'sender[identity][org_type]', values: ['1', '2'], targets: ['sender[identity][type]', 'sender[identity][series]', 'sender[identity][number]', 'sender[identity][date]', 'sender[identity][first_name]', 'sender[identity][last_name]', 'sender[identity][patronymic]'] },
-    { controller: 'sender[identity][org_type]', values: ['3'], targets: ['sender[requisites][name]', 'sender[requisites][inn]'] },
+    { controller: 'sender[identity][type]', values: ['1', '2'], targets: ['sender[identity][document_type]', 'sender[identity][series]', 'sender[identity][number]', 'sender[identity][date]', 'sender[name]', 'sender[last_name]', 'sender[patronymic]'], carrier: 'pecom' },
+    { controller: 'sender[identity][type]', values: ['3'], targets: ['sender[requisites][name]', 'sender[requisites][inn]'], carrier: 'pecom' },
     // ПЭК: то же самое для получателя — юрлицо/ИП удостоверяется документом
     // представителя, физлицо — только ИНН. Поле "receiver[identity][type]" под тем же
     // именем есть и у Байкал Сервиса (см. exportfileds.php), но с другим словарём
     // значений (1/5/9/12 — форма организации, а не юрлицо/ИП/физлицо) — без привязки к
     // carrier это правило гасило Байкалу ИНН получателя при значении '1' ("Физическое
     // лицо" в словаре Байкала, но не входит в список ['1','2'] с точки зрения ПЭК).
-    { controller: 'receiver[identity][type]', values: ['1', '2'], targets: ['receiver[identity][document_type]', 'receiver[identity][passport_series]', 'receiver[identity][passport_number]', 'receiver[identity][passport_date_of_issue]', 'receiver[last_name]'], carrier: 'pecom' },
+    { controller: 'receiver[identity][type]', values: ['1', '2'], targets: ['receiver[identity][document_type]', 'receiver[identity][passport_series]', 'receiver[identity][passport_number]', 'receiver[identity][passport_date_of_issue]', 'receiver[identity][passport_date_of_birth]', 'receiver[identity][passport_organization]', 'receiver[last_name]'], carrier: 'pecom' },
     { controller: 'receiver[identity][type]', values: ['3'], targets: ['receiver[requisites][inn]'], carrier: 'pecom' },
     // Байкал Сервис: тот же контроллер "receiver[identity][type]", но значения — код
     // организационно-правовой формы получателя (1=физ.лицо, 5=ООО, 9=ИП, 12=АО, см.
@@ -49,7 +49,8 @@ var ESL_UNLOADING_VISIBILITY_RULES = [
     // "Взять за доставку" (сумма к получению) имеет смысл только если включена
     // "Взять оплату с получателя за доставку" — оба поля рендерятся в группе "delivery"
     // с одинаковыми именами у всех ТК, использующих этот блок (см. exportfileds.php).
-    { controller: 'delivery[take_payment]', values: ['1'], targets: ['delivery[delivery-custom-cost]'] }
+    { controller: 'receiver[legal]', values: ['3', '2'], targets: ['receiver[type]'], carrier: 'delline' },
+    { controller: 'payment_type', values: ['already_paid'], targets: ['delivery[take_payment]'] }
 ];
 
 // Значение скрытого поля "delivery_id" (см. lib/view/unloading/form.php) — код текущей
@@ -91,16 +92,20 @@ function eslUnloadingApplyVisibilityRules() {
             }
         });
     });
+    var takePayment = document.getElementsByName('delivery[take_payment]')[0];
+    var customCost = document.getElementsByName('delivery[delivery-custom-cost]')[0];
+    var payment = document.getElementsByName('payment_type')[0];
+    if (takePayment && customCost && payment) {
+        var visible = payment.value === 'already_paid' && takePayment.checked;
+        customCost.closest('tr').style.display = visible ? '' : 'none';
+    }
 }
 
 function eslUnloadingWireVisibilityRules() {
-    var bound = {};
-    ESL_UNLOADING_VISIBILITY_RULES.forEach(function (rule) {
-        if (bound[rule.controller]) {
-            return;
-        }
-        bound[rule.controller] = true;
-        var controller = document.getElementsByName(rule.controller)[0];
+    var controllers = ESL_UNLOADING_VISIBILITY_RULES.map(function (rule) { return rule.controller; });
+    controllers.push('delivery[take_payment]');
+    new Set(controllers).forEach(function (name) {
+        var controller = document.getElementsByName(name)[0];
         if (controller) {
             controller.addEventListener('change', eslUnloadingApplyVisibilityRules);
         }

@@ -354,6 +354,7 @@ class Unloading
             }
 
             if (!isset($this->pollAfterCreate[$deliveryId]) || !isset($shippingMethods['answer']['order']['id'])) {
+                $this->applyAfterExportStatus($orderId);
                 return $result;
             }
 
@@ -392,6 +393,7 @@ class Unloading
                 // заказ ищут в ЛК) приходит в get — сохраняем и его. Не удалось — не страшно:
                 // uuid из create() уже записан, выгрузка при этом успешна.
                 $this->saveShippingMethodsAnswer($orderId, $resultGet['data']);
+                $this->applyAfterExportStatus($orderId);
 
                 return $result;
             }
@@ -406,6 +408,7 @@ class Unloading
             } else {
                 $this->setPendingConfirmation($orderId, true);
             }
+            $this->applyAfterExportStatus($orderId);
         }
 
         return $result;
@@ -413,6 +416,31 @@ class Unloading
             if ($connection) {
                 $connection->unlock($lockName);
             }
+        }
+    }
+
+    private function applyAfterExportStatus(int $orderId): void
+    {
+        $status = Option::get(Config::MODULE_ID, 'after-unloading-status');
+        if ($status === '') {
+            return;
+        }
+        $order = Sale\Order::load($orderId);
+        if (!$order || $order->getField('STATUS_ID') === $status) {
+            return;
+        }
+
+        $result = $order->setField('STATUS_ID', $status);
+        if ($result->isSuccess()) {
+            $result = $order->save();
+        }
+        if (!$result->isSuccess()) {
+            Logger::log(
+                'AFTER_EXPORT_STATUS',
+                Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_STATUS_ERR') . ' ' . htmlspecialcharsbx(implode(' ', $result->getErrorMessages())),
+                \CEventLog::SEVERITY_ERROR,
+                $orderId
+            );
         }
     }
 
@@ -609,20 +637,19 @@ class Unloading
         if (isset($data['fulfillment']))
             $deliveryId = 'pochtalion';
 
-        // По умолчанию (как в МС): ставка НДС — из формы либо -1 ("без НДС"), стоимость — расчётная.
-        // Поле "Сумма к взятию с получателя" (delivery-custom-cost) подменяет и cost, и vat_rate
-        // ТОЛЬКО когда заказ уже оплачен (payment_type=already_paid) — это декларируемая стоимость
-        // для собственного учёта магазина, а не сумма, которую ТК должен взыскать с получателя.
-        // При наложенном платеже (cash_on_receipt и т.п.) ТК обязан получить реальную esl-unload-price,
-        // подменять её нельзя — иначе с получателя будет запрошена не та сумма при вручении.
         $vatRate = $data['delivery-vat_rate'] ?? -1;
         $cost = $data['esl-unload-price'];
-        if (isset($data['delivery']['delivery-custom-cost'])) {
-            if ($data['payment_type'] === 'already_paid' && $data['delivery']['delivery-custom-cost'] !== '') {
-                $vatRate = Option::get(Config::MODULE_ID, 'cost-custom-delivery-' . $deliveryId, $vatRate);
-                $cost = $data['delivery']['delivery-custom-cost'];
-            }
-            unset($data['delivery']['delivery-custom-cost']);
+        $takePayment = Config::isCarrierFeatureEnabled('take_payment', $deliveryId)
+            && ($data['payment_type'] ?? '') === 'already_paid'
+            && !empty($data['delivery']['take_payment']);
+        $customCost = $data['delivery']['delivery-custom-cost'] ?? '';
+        if ($takePayment && $customCost !== '') {
+            $vatRate = Option::get(Config::MODULE_ID, 'cost-custom-delivery-' . $deliveryId, $vatRate);
+            $cost = $customCost;
+        }
+        unset($data['delivery']['delivery-custom-cost']);
+        if (!$takePayment) {
+            unset($data['delivery']['take_payment']);
         }
 
         $defaultFields = array(
@@ -640,6 +667,7 @@ class Unloading
             'receiver' => array( //Данные получателя
                 'name' => $data['receiver-name'],
                 'phone' => $data['receiver-phone'],
+                'email' => $data['receiver-email'] ?? '',
             ),
             'sender' => array( //Данные отправителя
                 'name' => $data['sender-name'],
@@ -681,6 +709,13 @@ class Unloading
                 'room' => $data['receiver-room'],
             ),
         );
+
+        if (!empty($data['receiver-district'])) {
+            $defaultFields['delivery']['location_to']['address']['district'] = $data['receiver-district'];
+        }
+        if (!empty($data['delivery-location_to-city_fias'])) {
+            $defaultFields['delivery']['location_to']['address']['city_fias'] = $data['delivery-location_to-city_fias'];
+        }
 
         if ($data['delivery_type'] === 'terminal') {
             $defaultFields['delivery']['location_to']['terminal'] = $data['terminal-code'];
@@ -737,8 +772,44 @@ class Unloading
             if (isset($data[$key])){
                 // Глубокий merge вместо array_merge: плоский merge затирал бы вложенный массив
                 // целиком (например order[combine_places]), теряя часть уже заполненных базовых полей.
-                $defaultFields[$key] = self::mergeFieldsDeep($defaultFields[$key], $data[$key]);
+                $defaultFields[$key] = self::mergeFieldsDeep($defaultFields[$key] ?? [], $data[$key]);
             }
+        }
+
+        if ($deliveryId === 'pecom') {
+            $identity = $defaultFields['sender']['identity'] ?? [];
+            // Older versions submitted the entity and document under org_type and type.
+            if (isset($identity['org_type'])) {
+                $identity['document_type'] = $identity['type'] ?? '';
+                $identity['type'] = $identity['org_type'];
+                unset($identity['org_type']);
+            }
+            if ((string)($identity['type'] ?? '') === '3' && isset($data['sender']['name'])) {
+                // The carrier expects patronymic in last_name and surname in patronymic.
+                $identity['first_name'] = $defaultFields['sender']['name'];
+                $identity['last_name'] = $defaultFields['sender']['patronymic'] ?? '';
+                $identity['patronymic'] = $defaultFields['sender']['last_name'] ?? '';
+            }
+            if ($identity) {
+                $defaultFields['sender']['identity'] = $identity;
+            }
+        }
+
+        if ($deliveryId === 'integral') {
+            $variant = $defaultFields['delivery']['variant'] ?? Option::get(Config::MODULE_ID, 'delivery-variant-integral');
+            $defaultFields['delivery']['variant'] = isset(ExportFileds::integralVariants()[$variant]) ? $variant : 'sdek';
+        }
+
+        $combine = $data['order']['combine_places'] ?? [];
+        if (Config::isCarrierFeatureEnabled('combine_places', $deliveryId) && !empty($combine['apply'])) {
+            $defaultFields['order']['combine_places'] = ['apply' => true];
+            foreach (['dimensions', 'weight'] as $field) {
+                if (isset($combine[$field]) && $combine[$field] !== '') {
+                    $defaultFields['order']['combine_places'][$field] = $combine[$field];
+                }
+            }
+        } else {
+            unset($defaultFields['order']['combine_places']);
         }
 
         if (isset($data['fulfillment']))

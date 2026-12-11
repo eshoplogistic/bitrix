@@ -267,10 +267,14 @@ $additional = [
 ];
 
 $methodDelivery = new ExportFileds();
-$fieldDelivery = $methodDelivery->exportFields(mb_strtolower($typeMethod['name']), $shippingMethods);
+$fieldDelivery = $methodDelivery->exportFields(mb_strtolower($typeMethod['name']), $shippingMethods, (string)$typeMethod['type']);
 
 $exportFields = new Additional();
 $additionalFields = $exportFields->sendExport($additional);
+
+if ($typeMethod['name'] === 'dpd') {
+    $fieldDelivery['receiver']['email||text||' . GetMessage('ADDFIELDS_EMAIL_RECEIVER')] = $propertyCodeValue['EMAIL'] ?? '';
+}
 
 $additionalFieldsRu = GetMessage("ADDITIONAL_FIELDS");
 
@@ -413,12 +417,30 @@ echo (int)$ID ?>"
             <select name="payment_type">
                 <option value="already_paid" <?= ($paymentTypeDefault === 'already_paid') ? 'selected' : '' ?>><?php
                     echo GetMessage("ALREADY_PAID") ?></option>
-                <option value="cash_on_receipt" <?= ($paymentTypeDefault === 'cash_on_receipt') ? 'selected' : '' ?>><?php
+                <option value="cash_on_receipt" <?= ($paymentTypeDefault === 'cash_on_receipt' || (in_array($paymentTypeDefault, ['', 'not_selected'], true) && !$order->isPaid())) ? 'selected' : '' ?>><?php
                     echo GetMessage("CASH_RECEIPT") ?></option>
             </select>
         </td>
     </tr>
 
+    <tr>
+        <td><?= GetMessage('CARRIER_ORDER_ID') ?></td>
+        <td><input type="text" name="sender-custom-order-id" value="<?= htmlspecialcharsbx((string)$order->getField('ACCOUNT_NUMBER')) ?>"></td>
+    </tr>
+    <?php if ($typeMethod['name'] !== 'dpd'): ?>
+    <tr>
+        <td><?= GetMessage('RECEIVER_EMAIL') ?></td>
+        <td><input type="email" name="receiver-email" value="<?= htmlspecialcharsbx((string)($propertyCodeValue['EMAIL'] ?? '')) ?>"></td>
+    </tr>
+    <?php endif; ?>
+    <tr>
+        <td><?= GetMessage('RECEIVER_DISTRICT') ?></td>
+        <td><input type="text" name="receiver-district"></td>
+    </tr>
+    <tr>
+        <td><?= GetMessage('RECEIVER_CITY_FIAS') ?></td>
+        <td><input type="text" name="delivery-location_to-city_fias"></td>
+    </tr>
     <?php
     // Динамические поля выгрузки текущей ТК (lib/helpers/exportfileds.php). Группы с ключом
     // "sender"/"sender[...]"/"delivery[location_from]..." относятся к отправителю и рендерятся
@@ -447,6 +469,12 @@ echo (int)$ID ?>"
             $fieldValue  = htmlspecialcharsbx((string)$value);
             $fieldName   = htmlspecialcharsbx((string)$name);
             $fieldArr    = htmlspecialcharsbx((string)$nameArr);
+            if ($type === 'hidden'): ?>
+                <tr hidden><td colspan="2"><input type="hidden" name="<?= $fieldArr ?>[<?= $fieldName ?>]" value="<?= $fieldValue ?>"></td></tr>
+            <?php endif;
+            if ($type === 'readonly'): ?>
+                <tr><td><?= eslFieldLabel($explodeKey, $name) ?></td><td><?= $fieldValue ?></td></tr>
+            <?php endif;
             if ($type === 'text'): ?>
                 <tr>
                     <td><?php
@@ -605,7 +633,7 @@ echo (int)$ID ?>"
     <?php if ($typeMethod['name'] === 'yandex' || $typeMethod['name'] === 'fivepost'): ?>
     <tr>
         <td><?php
-            echo GetMessage("PLATFORM_ID") ?></td>
+            echo GetMessage($typeMethod['name'] === 'fivepost' ? 'FIVEPOST_WAREHOUSE' : 'PLATFORM_ID') ?></td>
         <td><input type="text" name="platform_id"
                    value="<?php
                    echo htmlspecialcharsbx((string)Option::get(Config::MODULE_ID, 'platform_id-' . $typeMethod['name'])) ?>"></td>
@@ -831,6 +859,7 @@ echo (int)$ID ?>"
     if (isset($fieldDelivery['order[combine_places]'])): ?>
         <tr>
             <td colspan="2">
+                <h3><?= GetMessage('COMBINE_PLACES_TITLE') ?></h3>
                 <div class="esl-combine-places">
                     <?php foreach ($fieldDelivery['order[combine_places]'] as $key => $value):
                         $explodeKey = explode('||', $key);

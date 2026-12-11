@@ -137,3 +137,27 @@ $MESS["ESHOP_LOGISTIC_HELPERS_EXPORT_DELLINE_FORM_GK"] = "ГК";
 $MESS["ESHOP_LOGISTIC_HELPERS_EXPORT_DELLINE_FORM_OF"] = "ОФ";
 $MESS["ESHOP_LOGISTIC_HELPERS_EXPORT_DELLINE_FORM_TOO"] = "ТОО";
 $MESS["ESHOP_LOGISTIC_HELPERS_EXPORT_DELLINE_FORM_AO"] = "АО";
+
+$MESS["ESHOP_LOGISTIC_HELPERS_RECEIVER_TYPES"] = [
+    1 => 'Физическое лицо',
+    3 => 'Юридическое лицо',
+    2 => 'ИП',
+];
+$MESS["ESHOP_LOGISTIC_HELPERS_SELECT_NONE"] = '— Не выбрано —';
+$MESS["ESHOP_LOGISTIC_HELPERS_INTEGRAL_SDEK"] = 'СДЭК';
+$MESS["ESHOP_LOGISTIC_HELPERS_INTEGRAL_FIVEPOST"] = '5POST';
+$MESS["ESHOP_LOGISTIC_HELPERS_INTEGRAL_YANDEX"] = 'Яндекс.Доставка';
+$MESS["ESHOP_LOGISTIC_HELPERS_INTEGRAL_POSTRF"] = 'Почта России';
+$MESS["ADDFIELDS_RECEIVER_TYPE"] = 'Тип получателя';
+$MESS["ADDFIELDS_RECEIVER_OPF"] = 'ОПФ получателя (для юр. лиц)';
+
+$MESS["ESHOP_LOGISTIC_HELPERS_TARIFF"] = "Тариф";
+$MESS["ESHOP_LOGISTIC_HELPERS_PECOM_SENDER_DOCUMENTS"] = [
+    'passport' => 'Паспорт гражданина РФ',
+    'driving_licence' => 'Водительское удостоверение',
+    'foreign_passport' => 'Заграничный паспорт',
+];
+$MESS["ADDFIELDS_PECOM_SENDER_ENTITY"] = "Тип отправителя";
+$MESS["ADDFIELDS_PECOM_SENDER_FIRST_NAME"] = "Имя отправителя";
+$MESS["ADDFIELDS_PECOM_BIRTH_DATE"] = "Дата рождения получателя";
+$MESS["ADDFIELDS_PECOM_ISSUER"] = "Кем выдан документ получателя";

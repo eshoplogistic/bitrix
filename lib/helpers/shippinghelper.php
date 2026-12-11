@@ -69,7 +69,7 @@ class ShippingHelper
         // на UTF-8 сайтах (пакет в cp1251, вне lang/ Маркетплейс его не перекодирует).
         $codes = array(
             'sberlogistics', 'fivepost', 'boxberry', 'yandex', 'sdek', 'delline', 'halva',
-            'kit', 'postrf', 'pecom', 'magnit', 'baikal', 'dpd', 'pochtalion',
+            'kit', 'postrf', 'pecom', 'magnit', 'baikal', 'dpd', 'integral', 'pochtalion',
         );
 
         return in_array(mb_strtolower((string)$name), $codes, true);
