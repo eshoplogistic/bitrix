@@ -345,7 +345,7 @@ function initSettingsTable(table) {
 // Настройки модуля рендерятся через __AdmSettingsDrawList (bitrix/modules/main/admin/settings.php),
 // который умеет только text/checkbox/selectbox/... — нативного type=time там нет. Поля времени
 // заявлены как обычный "text" (см. options.php), здесь донастраиваем их в реальный time-picker.
-var ESL_TIME_FIELDS = ['sender-time-from-delline', 'sender-time-to-delline', 'sender-time-from-baikal', 'sender-time-to-baikal'];
+var ESL_TIME_FIELDS = ['sender-time-from-delline', 'sender-time-to-delline'];
 
 function convertTimeFields(table) {
     ESL_TIME_FIELDS.forEach(function (name) {
@@ -378,7 +378,6 @@ var ESL_VISIBILITY_RULES = [
         'sender-identity-patronymic-pecom'
     ] },
     { controller: 'sender-org-type-pecom', values: ['3'], targets: ['sender-requisites-name-pecom', 'sender-requisites-inn-pecom'] },
-    { controller: 'receiver-legal-delline', values: ['3', '2'], targets: ['receiver-type-delline'] },
     // Байкал Сервис: юрлицо -> реквизиты организации, физлицо -> серия/номер
     // документа (см. Iframe.php:1871-1945, группы sender-org-baikal / sender-identity-baikal).
     { controller: 'sender-type-baikal', values: ['1'], targets: ['sender-org-form-baikal', 'sender-company-baikal', 'sender-inn-baikal', 'sender-kpp-baikal'] },

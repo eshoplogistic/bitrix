@@ -216,12 +216,12 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
     // API - см. Client) при КАЖДОМ открытии страницы настроек, даже если открыта вкладка
     // другого перевозчика. Кэшируем на тот же срок, что и остальные API-вызовы модуля.
     $counterpartiesCache = Cache::createInstance();
-    $counterpartiesCacheKey = 'options-counterparties-delline';
+    $counterpartiesCacheKey = 'options-counterparties-delline-requesters';
     if ($counterpartiesCache->initCache(Config::CACHE_TIME, $counterpartiesCacheKey, Config::CACHE_DIR)) {
         $counterparties = $counterpartiesCache->getVars()['counterparties'];
     } elseif ($counterpartiesCache->startDataCache()) {
         $counterparties = new Counterparties();
-        $counterparties = $counterparties->sendExport('delline');
+        $counterparties = $counterparties->sendExport('delline', 'counterparties');
         $counterparties = $counterparties['data']??'';
         if (isset($counterparties['counterparties'])) {
             $counterpartiesCache->endDataCache(['counterparties' => $counterparties]);
@@ -231,17 +231,23 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
     } else {
         $counterparties = '';
     }
-    if(isset($counterparties['counterparties'])){
-        $tmpFields = array();
-        foreach ($counterparties['counterparties'] as $value){
-            $tmpFields[$value['uid']] = $value['name'];
+    // Заказчик перевозки ДЛ — выбор из контрагентов, доступных по учётным данным ДЛ
+    // (WP 3.2.08). Пустое значение — брать из общих настроек кабинета eShopLogistic;
+    // сохранённый ранее UID, которого нет в списке, не теряется при пересохранении.
+    $dellineRequesters = array('' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_S_UID_DELLINE_DEFAULT"));
+    foreach ((array)($counterparties['counterparties'] ?? array()) as $value) {
+        if (isset($value['uid'], $value['name']) && is_string($value['uid']) && $value['uid'] !== '') {
+            $dellineRequesters[$value['uid']] = $value['name'];
         }
-        $counterFields = array('selectbox',
-            $tmpFields
-        );
-    }else{
-        $counterFields = array('text');
     }
+    $dellineRequesterHint = count($dellineRequesters) > 1
+        ? Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_S_UID_DELLINE_HINT")
+        : Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_S_UID_DELLINE_HINT_EMPTY");
+    $dellineSavedRequester = (string)Option::get(Config::MODULE_ID, 'sender-uid-delline');
+    if (!isset($dellineRequesters[$dellineSavedRequester])) {
+        $dellineRequesters[$dellineSavedRequester] = Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_S_UID_DELLINE_SAVED", array('#UID#' => $dellineSavedRequester));
+    }
+    $counterFields = array('selectbox', $dellineRequesters);
 
     // Список свойств заказа для "api_address_requar". Свойства в Bitrix заводятся
     // отдельно на каждый тип плательщика (физ./юр. лицо), поэтому одноимённые поля
@@ -373,15 +379,9 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
             ),
             array(
                 "sender-uid-delline",
-                Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_S_UID_DELLINE") . eslHint(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_S_UID_DELLINE_HINT")),
+                Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_S_UID_DELLINE") . eslHint($dellineRequesterHint),
                 "",
                 $counterFields
-            ),
-            array(
-                "sender-counter-delline",
-                Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_S_COUNTER_DELLINE"),
-                "",
-                array("text")
             ),
             array(
                 "mode-delline",
@@ -424,6 +424,12 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                 Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TKD_COUNTERAGENT_INN"),
                 "",
                 array("text")
+            ),
+            array(
+                "order-comment-delline",
+                Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TKD_COMMENT_DELLINE"),
+                "",
+                array("textarea", 3, 40)
             ),
         ),
         'kit' => array(
@@ -670,15 +676,6 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
     $transportServiceNiche['kit'][] = array('delivery-variant-kit', Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_VARIANT'), '1', array('selectbox', Loc::getMessage('ESHOP_LOGISTIC_HELPERS_EXPORT_KIT_2')));
     $transportServiceNiche['kit'][] = array('pickup-comment-kit', Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_PICKUP_COMMENT_BAIKAL'), '', array('textarea', 3, 40));
 
-    foreach (array('from', 'to') as $edge) {
-        $transportServiceNiche['baikal'][] = array(
-            'sender-time-' . $edge . '-baikal',
-            Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_TIME_' . strtoupper($edge) . '_DELLINE'),
-            '',
-            array('text')
-        );
-    }
-
     foreach (Config::PRINT_FORM_PAPER_TYPES as $carrier => $formats) {
         $transportServiceNiche[$carrier][] = array(
             'print-paper-' . $carrier,
@@ -692,10 +689,6 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
         'sdek' => array(
             'receiver-type' => array('selectbox', Loc::getMessage('ESHOP_LOGISTIC_HELPERS_RECEIVER_TYPES')),
         ),
-        'delline' => array(
-            'receiver-legal' => array('selectbox', Loc::getMessage('ESHOP_LOGISTIC_HELPERS_RECEIVER_TYPES')),
-            'receiver-type' => array('selectbox', ExportFileds::dellineReceiverForms()),
-        ),
         'kit' => array(
             'receiver-legal' => array('selectbox', Loc::getMessage('ESHOP_LOGISTIC_HELPERS_EXPORT_KIT_1')),
             'receiver-company' => array('text'),
@@ -704,21 +697,12 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
             'receiver-unp' => array('text'),
             'receiver-bin' => array('text'),
         ),
-        'baikal' => array(
-            'receiver-type' => array('selectbox', Loc::getMessage('ESHOP_LOGISTIC_HELPERS_TYPE_BAIKAL_1')),
-            'receiver-passport-series' => array('text'),
-            'receiver-passport-number' => array('text'),
-            'receiver-inn' => array('text'),
-            'receiver-kpp' => array('text'),
-        ),
     );
     foreach ($receiverDefaults as $carrier => $fields) {
         foreach ($fields as $key => $type) {
             $transportServiceNiche[$carrier][] = array(
                 $key . '-' . $carrier,
-                Loc::getMessage($carrier === 'delline' && $key === 'receiver-type'
-                    ? 'ESHOP_LOGISTIC_OPTIONS_TKD_RECEIVER_OPF'
-                    : 'ESHOP_LOGISTIC_OPTIONS_TKD_' . strtoupper(str_replace('-', '_', $key))),
+                Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_' . strtoupper(str_replace('-', '_', $key))),
                 isset($type[1]) ? (string)key($type[1]) : '',
                 $type
             );

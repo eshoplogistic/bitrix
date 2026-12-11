@@ -21,23 +21,19 @@ var ESL_UNLOADING_VISIBILITY_RULES = [
     // организации не нужны, зато нужны собственные ФИО (см. Iframe.php / ExportFileds.php МойСклад).
     { controller: 'sender[identity][type]', values: ['1', '2'], targets: ['sender[identity][document_type]', 'sender[identity][series]', 'sender[identity][number]', 'sender[identity][date]', 'sender[name]', 'sender[last_name]', 'sender[patronymic]'], carrier: 'pecom' },
     { controller: 'sender[identity][type]', values: ['3'], targets: ['sender[requisites][name]', 'sender[requisites][inn]'], carrier: 'pecom' },
-    // ПЭК: то же самое для получателя — юрлицо/ИП удостоверяется документом
-    // представителя, физлицо — только ИНН. Поле "receiver[identity][type]" под тем же
-    // именем есть и у Байкал Сервиса (см. exportfileds.php), но с другим словарём
-    // значений (1/5/9/12 — форма организации, а не юрлицо/ИП/физлицо) — без привязки к
-    // carrier это правило гасило Байкалу ИНН получателя при значении '1' ("Физическое
-    // лицо" в словаре Байкала, но не входит в список ['1','2'] с точки зрения ПЭК).
-    { controller: 'receiver[identity][type]', values: ['1', '2'], targets: ['receiver[identity][document_type]', 'receiver[identity][passport_series]', 'receiver[identity][passport_number]', 'receiver[identity][passport_date_of_issue]', 'receiver[identity][passport_date_of_birth]', 'receiver[identity][passport_organization]', 'receiver[last_name]'], carrier: 'pecom' },
-    { controller: 'receiver[identity][type]', values: ['3'], targets: ['receiver[requisites][inn]'], carrier: 'pecom' },
+    // ПЭК: получатель-физлицо (3) — фамилия и выдача по СМС (документ — только без
+    // выдачи по СМС, см. eslUnloadingApplyPecomDocuments), юрлицо/ИП (1/2) — наименование
+    // компании и ИНН (как в WP 3.2.06). Поле "receiver[identity][type]" под тем же именем
+    // есть и у Байкал Сервиса, но с другим словарём значений — поэтому правила привязаны
+    // к carrier. disable — скрытое поле не отправляется с формой.
+    { controller: 'receiver[identity][type]', values: ['3'], targets: ['receiver[last_name]', 'delivery[simplified_issuance]'], carrier: 'pecom', disable: true },
+    { controller: 'receiver[identity][type]', values: ['1', '2'], targets: ['receiver[company]', 'receiver[requisites][inn]'], carrier: 'pecom', disable: true },
     // Байкал Сервис: тот же контроллер "receiver[identity][type]", но значения — код
     // организационно-правовой формы получателя (1=физ.лицо, 5=ООО, 9=ИП, 12=АО, см.
-    // ESHOP_LOGISTIC_HELPERS_TYPE_BAIKAL_1). Портировано из ExportFileds.php МойСклад
-    // (displayForm/displayFormInitVisible): паспорт нужен только физлицу, ИНН — только
-    // организациям/ИП, а КПП — только настоящим юрлицам (у ИП, как и у физлица, КПП по
-    // закону не бывает).
-    { controller: 'receiver[identity][type]', values: ['1'], targets: ['receiver[identity][passport_series]', 'receiver[identity][passport_number]'], carrier: 'baikal' },
-    { controller: 'receiver[identity][type]', values: ['5', '9', '12'], targets: ['receiver[requisites][inn]'], carrier: 'baikal' },
-    { controller: 'receiver[identity][type]', values: ['5', '12'], targets: ['receiver[requisites][kpp]'], carrier: 'baikal' },
+    // ESHOP_LOGISTIC_HELPERS_TYPE_BAIKAL_1): паспорт нужен только физлицу, ИНН — только
+    // организациям/ИП; пока тип не выбран, реквизиты не показываются (WP 3.2.07).
+    { controller: 'receiver[identity][type]', values: ['1'], targets: ['receiver[identity][passport_series]', 'receiver[identity][passport_number]'], carrier: 'baikal', disable: true },
+    { controller: 'receiver[identity][type]', values: ['5', '9', '12'], targets: ['receiver[requisites][inn]'], carrier: 'baikal', disable: true },
     // Байкал Сервис: то же самое для отправителя — "sender[legal]" (1=юрлицо,
     // 2=физлицо, см. ESHOP_LOGISTIC_HELPERS_LEGAL_TYPE_BAIKAL) определяет, нужна ли
     // организационно-правовая форма + реквизиты организации (юрлицо), или серия/номер
@@ -49,7 +45,11 @@ var ESL_UNLOADING_VISIBILITY_RULES = [
     // "Взять за доставку" (сумма к получению) имеет смысл только если включена
     // "Взять оплату с получателя за доставку" — оба поля рендерятся в группе "delivery"
     // с одинаковыми именами у всех ТК, использующих этот блок (см. exportfileds.php).
-    { controller: 'receiver[legal]', values: ['3', '2'], targets: ['receiver[type]'], carrier: 'delline' },
+    // Деловые линии (WP 3.2.08): физлицо (1) — документ получателя, ИП/юрлицо (2/3) — ИНН,
+    // юрлицо — ещё и ОПФ получателя.
+    { controller: 'receiver[legal]', values: ['1'], targets: ['receiver[identity][document_type]', 'receiver[identity][passport_series]', 'receiver[identity][passport_number]'], carrier: 'delline', disable: true },
+    { controller: 'receiver[legal]', values: ['2', '3'], targets: ['receiver[requisites][inn]'], carrier: 'delline', disable: true },
+    { controller: 'receiver[legal]', values: ['3'], targets: ['receiver[identity][type]'], carrier: 'delline', disable: true },
     { controller: 'payment_type', values: ['already_paid'], targets: ['delivery[take_payment]'] }
 ];
 
@@ -70,6 +70,32 @@ function eslUnloadingControllerValue(el) {
     return el.type === 'checkbox' ? (el.checked ? '1' : '0') : el.value;
 }
 
+function eslUnloadingToggleField(name, visible, disable) {
+    var target = document.getElementsByName(name)[0];
+    // "Габариты"/"Вес итогового места" рендерятся вне table.edit-table (см.
+    // .esl-combine-places в lib/view/unloading/form.php), поэтому ищем ближайший
+    // подходящий контейнер — <tr> для обычных полей формы или .esl-combine-places__field.
+    var row = target && target.closest('tr, .esl-combine-places__field');
+    if (row) {
+        row.style.display = visible ? '' : 'none';
+    }
+    if (target && disable) {
+        target.disabled = !visible;
+    }
+}
+
+// ПЭК: документ получателя нужен только физлицу и только без выдачи по СМС (WP 3.2.06).
+function eslUnloadingApplyPecomDocuments() {
+    var type = document.getElementsByName('receiver[identity][type]')[0];
+    var sms = document.getElementsByName('delivery[simplified_issuance]')[0];
+    var visible = !!type && type.value === '3' && !(sms && sms.checked);
+    ['receiver[identity][document_type]', 'receiver[identity][passport_series]', 'receiver[identity][passport_number]',
+        'receiver[identity][passport_date_of_issue]', 'receiver[identity][passport_date_of_birth]',
+        'receiver[identity][passport_organization]'].forEach(function (name) {
+        eslUnloadingToggleField(name, visible, true);
+    });
+}
+
 function eslUnloadingApplyVisibilityRules() {
     var currentCarrier = eslUnloadingCurrentCarrier();
     ESL_UNLOADING_VISIBILITY_RULES.forEach(function (rule) {
@@ -82,16 +108,12 @@ function eslUnloadingApplyVisibilityRules() {
         }
         var match = rule.values.indexOf(eslUnloadingControllerValue(controller)) !== -1;
         rule.targets.forEach(function (targetName) {
-            var target = document.getElementsByName(targetName)[0];
-            // "Габариты"/"Вес итогового места" рендерятся вне table.edit-table (см.
-            // .esl-combine-places в lib/view/unloading/form.php), поэтому ищем ближайший
-            // подходящий контейнер — <tr> для обычных полей формы или .esl-combine-places__field.
-            var row = target && target.closest('tr, .esl-combine-places__field');
-            if (row) {
-                row.style.display = match ? '' : 'none';
-            }
+            eslUnloadingToggleField(targetName, match, rule.disable);
         });
     });
+    if (currentCarrier === 'pecom') {
+        eslUnloadingApplyPecomDocuments();
+    }
     var takePayment = document.getElementsByName('delivery[take_payment]')[0];
     var customCost = document.getElementsByName('delivery[delivery-custom-cost]')[0];
     var payment = document.getElementsByName('payment_type')[0];
@@ -103,7 +125,7 @@ function eslUnloadingApplyVisibilityRules() {
 
 function eslUnloadingWireVisibilityRules() {
     var controllers = ESL_UNLOADING_VISIBILITY_RULES.map(function (rule) { return rule.controller; });
-    controllers.push('delivery[take_payment]');
+    controllers.push('delivery[take_payment]', 'delivery[simplified_issuance]');
     new Set(controllers).forEach(function (name) {
         var controller = document.getElementsByName(name)[0];
         if (controller) {

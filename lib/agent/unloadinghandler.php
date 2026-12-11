@@ -138,8 +138,14 @@ class UnloadingHandler
                 // Трек/номер у служб с асинхронным подтверждением (например, ПЭК) мог не
                 // прийти сразу при создании заказа — как только он появился, снимаем флаг
                 // "ожидает подтверждения", выставленный в params_delivery_init().
-                if (isset($status['data']['state']['number']) && $unloading->getPendingConfirmation($orderId)) {
+                $confirmed = Unloading::isExportConfirmed($status['data']);
+                if ($confirmed && $unloading->getPendingConfirmation($orderId)) {
                     $unloading->clearPendingConfirmation($orderId);
+                }
+                // ПЭК и Байкал Сервис присылают номер/статус асинхронно — сохраняем их в
+                // заказ, чтобы он показывался без повторной выгрузки (как в WP 3.2.07).
+                if ($confirmed && in_array($serviceSlug, ['pecom', 'baikal'], true)) {
+                    $unloading->saveStatusAnswer($orderId, $status['data']);
                 }
             }else{
                 $result['unloading'] = $status;

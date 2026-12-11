@@ -276,6 +276,23 @@ if ($typeMethod['name'] === 'dpd') {
     $fieldDelivery['receiver']['email||text||' . GetMessage('ADDFIELDS_EMAIL_RECEIVER')] = $propertyCodeValue['EMAIL'] ?? '';
 }
 
+// ПЭК: наименование компании получателя — из свойства заказа; есть компания — по умолчанию
+// получатель юрлицо, иначе физлицо (как в WP 3.2.06).
+if ($typeMethod['name'] === 'pecom') {
+    $receiverCompany = trim((string)($propertyCodeValue['COMPANY'] ?? ''));
+    foreach ($fieldDelivery['receiver'] ?? [] as $key => $value) {
+        if (strpos($key, 'company||') === 0) {
+            $fieldDelivery['receiver'][$key] = $receiverCompany;
+        }
+    }
+    foreach ($fieldDelivery['receiver[identity]'] ?? [] as $key => $value) {
+        if (strpos($key, 'type||') === 0 && is_array($value)) {
+            $default = $receiverCompany !== '' ? '1' : '3';
+            $fieldDelivery['receiver[identity]'][$key] = isset($value[$default]) ? [$default => $value[$default]] + $value : $value;
+        }
+    }
+}
+
 $additionalFieldsRu = GetMessage("ADDITIONAL_FIELDS");
 
 $siteClass = new Site();
@@ -502,6 +519,15 @@ echo (int)$ID ?>"
             <?php
             endif; ?>
             <?php
+            if ($type === 'textarea'): ?>
+                <tr>
+                    <td><?php
+                        echo eslFieldLabel($explodeKey, $name) ?></td>
+                    <td><textarea class="typearea" name="<?= $fieldArr ?>[<?= $fieldName ?>]" cols="45" rows="3"><?= $fieldValue ?></textarea></td>
+                </tr>
+            <?php
+            endif; ?>
+            <?php
             if ($type === 'checkbox'):
                 ?>
                 <tr>
@@ -572,7 +598,7 @@ echo (int)$ID ?>"
     <tr>
         <td><?php
             echo GetMessage("COMMENT") ?></td>
-        <td><textarea class="typearea" name="comment" cols="45" rows="5" wrap="VIRTUAL"></textarea></td>
+        <td><textarea class="typearea" name="comment" cols="45" rows="5" wrap="VIRTUAL"><?= $typeMethod['name'] === 'delline' ? htmlspecialcharsbx((string)Option::get(Config::MODULE_ID, 'order-comment-delline')) : '' ?></textarea></td>
     </tr>
     <?php endif; ?>
 
@@ -600,6 +626,10 @@ echo (int)$ID ?>"
         </td>
     </tr>
     <?php endif; ?>
+    <?php
+    // Деловые линии: имя и телефон отправителя — контактное лицо контрагента
+    // (поля sender[counteragent][contact|phone] ниже), отдельные поля не нужны.
+    if ($typeMethod['name'] !== 'delline'): ?>
     <tr>
         <td><span class="required">*</span><?php
             echo GetMessage("SENDER_NAME") ?></td>
@@ -614,6 +644,7 @@ echo (int)$ID ?>"
                    value="<?php
                    echo htmlspecialcharsbx(Option::get(Config::MODULE_ID, 'sender-phone')) ?>"></td>
     </tr>
+    <?php endif; ?>
     <tr>
         <td><span class="required">*</span><?php
             echo GetMessage("SENDER_EMAIL") ?></td>
@@ -725,6 +756,15 @@ echo (int)$ID ?>"
                     <td><?php
                         echo eslFieldLabel($explodeKey, $name) ?></td>
                     <td><input type="time" name="<?= $fieldArr ?>[<?= $fieldName ?>]" value="<?= $fieldValue ?>"></td>
+                </tr>
+            <?php
+            endif; ?>
+            <?php
+            if ($type === 'textarea'): ?>
+                <tr>
+                    <td><?php
+                        echo eslFieldLabel($explodeKey, $name) ?></td>
+                    <td><textarea class="typearea" name="<?= $fieldArr ?>[<?= $fieldName ?>]" cols="45" rows="3"><?= $fieldValue ?></textarea></td>
                 </tr>
             <?php
             endif; ?>

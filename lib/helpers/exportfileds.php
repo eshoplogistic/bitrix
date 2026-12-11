@@ -10,6 +10,9 @@ use Eshoplogistic\Delivery\Config;
 
 class ExportFileds {
 
+    /** ОПФ контрагента-отправителя Деловых линий по умолчанию (ООО). */
+    const DELLINE_DEFAULT_SENDER_FORM = '0x92ee03691f25a9fe4be9910cd87ca9ca';
+
     /** Форма выгрузки рендерит <select> без атрибута selected — браузер сам выбирает первый
      * пункт. Чтобы значение из настроек ТК по умолчанию реально было выбрано в форме,
      * переносим его на первое место в списке значений.
@@ -51,7 +54,7 @@ class ExportFileds {
             '0x80958580c73df96f4c677eefef87422c' => 'GK',
             '0x81ab99926ac959594af2f6f0a77b7353' => 'OF',
             '0x83180c1320f58a344588220de53696e7' => 'TOO',
-            'xaba390e912918cea417d5be67b8d492a' => 'AO',
+            '0xaba390e912918cea417d5be67b8d492a' => 'AO',
         ];
         $values = [];
         foreach ($codes as $uid => $code) {
@@ -108,8 +111,7 @@ class ExportFileds {
     public static function dellineReceiverForms(): array
     {
         $forms = [0 => Loc::getMessage('ESHOP_LOGISTIC_HELPERS_SELECT_NONE')];
-        $saved = Option::get(Config::MODULE_ID, 'receiver-type-delline');
-        $fallback = ctype_digit($saved) && $saved !== '0' ? [$saved => $saved] : [];
+        $fallback = [];
         $cache = Cache::createInstance();
         if ($cache->initCache(3600, 'delline-receiver-forms', '/eshoplogistic')) {
             return $forms + $cache->getVars() + $fallback;
@@ -192,14 +194,23 @@ class ExportFileds {
         }
         if ( $name === 'delline' ) {
             $result = array(
-                'receiver' => array('legal' => '', 'type' => ''),
+                'receiver' => array(
+                    'legal' => '',
+                    'identity' => array(
+                        'type' => '',
+                        'document_type' => '',
+                        'passport_series' => '',
+                        'passport_number' => '',
+                    ),
+                    'requisites' => array('inn' => ''),
+                ),
                 'sender'   => array(
-                    'requester'    => '',
-                    'counterparty' => '',
                     'counteragent' => array(
                         'form' => '',
                         'name' => '',
                         'inn' => '',
+                        'contact' => '',
+                        'phone' => '',
                     ),
                 ),
                 'order'    => array(
@@ -340,7 +351,6 @@ class ExportFileds {
                     ),
                     'requisites' => array(
                         'inn' => '',
-                        'kpp' => '',
                     ),
                 ),
                 'order' => array(
@@ -351,12 +361,8 @@ class ExportFileds {
                     'location_from' => array(
                         'pick_up_data' => array(
                             'date' => '',
-                            'time_from' => '',
-                            'time_to' => '',
-                            'lift' => '',
-                            'floor' => '',
-                            'comment' => '',
-                        )
+                        ),
+                        'comment' => '',
                     ),
                     'location_to' => array(
                         'comment' => '',
@@ -456,27 +462,33 @@ class ExportFileds {
             $date->modify('+1 day');
             $produce_date = $date->format('Y-m-d');
 
+            // Как в WP 3.2.08: отправитель передаётся контрагентом (ОПФ/наименование/ИНН
+            // + контактное лицо), заказчик перевозки (requester) — только из настроек
+            // (см. Unloading::defaultFieldApiCreate). Тип получателя и его документы/ИНН
+            // заполняются по заказу, а не из настроек ТК.
             $result = array(
-                'sender'   => array(
-                    'requester||text'    => (Option::get(Config::MODULE_ID, 'sender-uid-delline'))??'',
-                    'counterparty||text' => (Option::get(Config::MODULE_ID, 'sender-counter-delline'))??'',
-                ),
-                'receiver' => array(
-                    'legal||select||' . Loc::getMessage('ADDFIELDS_RECEIVER_TYPE') => self::moveToFront(
-                        Loc::getMessage('ESHOP_LOGISTIC_HELPERS_RECEIVER_TYPES'), Option::get(Config::MODULE_ID, 'receiver-legal-delline')
-                    ),
-                    'type||select||' . Loc::getMessage('ADDFIELDS_RECEIVER_OPF') => self::moveToFront(
-                        self::dellineReceiverForms(), Option::get(Config::MODULE_ID, 'receiver-type-delline')
-                    ),
-                ),
                 'sender[counteragent]' => array(
-                    'form||select' => self::moveToFront(self::dellineCounteragentForms(), Option::get(Config::MODULE_ID, 'sender-counteragent-from-delline')),
+                    'form||select||' . Loc::GetMessage("ADDFIELDS_FORM_DELLINE") => self::moveToFront(self::dellineCounteragentForms(), Option::get(Config::MODULE_ID, 'sender-counteragent-from-delline', self::DELLINE_DEFAULT_SENDER_FORM)),
                     'name||text||' . Loc::GetMessage("ADDFIELDS_NAME_DELLINE") => Option::get(Config::MODULE_ID, 'sender-counteragent-name-delline') ?? '',
                     'inn||text||' . Loc::GetMessage("ADDFIELDS_INN_DELLINE") => Option::get(Config::MODULE_ID, 'sender-counteragent-inn-delline') ?? '',
+                    'contact||text||' . Loc::GetMessage("ADDFIELDS_CONTACT_DELLINE") => Option::get(Config::MODULE_ID, 'sender-name'),
+                    'phone||text||' . Loc::GetMessage("ADDFIELDS_PHONE_DELLINE") => Option::get(Config::MODULE_ID, 'sender-phone'),
+                ),
+                'receiver' => array(
+                    'legal||select||' . Loc::getMessage('ADDFIELDS_RECEIVER_TYPE') => Loc::getMessage('ESHOP_LOGISTIC_HELPERS_RECEIVER_TYPES'),
+                ),
+                'receiver[identity]' => array(
+                    'type||select||' . Loc::getMessage('ADDFIELDS_RECEIVER_OPF_DELLINE') => self::dellineReceiverForms(),
+                    'document_type||select||' . Loc::getMessage('ADDFIELDS_DOCUMENT_TYPE_DELLINE') => Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_DOCUMENT_TYPE_PECOM"),
+                    'passport_series||text||' . Loc::getMessage('ADDFIELDS_PASSPORT_SERIES_PECOM') => '',
+                    'passport_number||text||' . Loc::getMessage('ADDFIELDS_PASSPORT_NUMBER_PECOM') => '',
+                ),
+                'receiver[requisites]' => array(
+                    'inn||text||' . Loc::GetMessage("ADDFIELDS_INN_PECOM_RECEIVER") => '',
                 ),
                 'order'    => array(
                     'accept||select' => self::moveToFront(Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_EXPORT_DELLINE_1"), Option::get(Config::MODULE_ID, 'order-accept-delline')),
-                    'payer||select' => self::moveToFront(self::payerValues(true), Option::get(Config::MODULE_ID, 'sender-payer-delline')),
+                    'payer||select||' . Loc::GetMessage("ADDFIELDS_PAYER_BAIKAL") => self::moveToFront(self::payerValues(true), Option::get(Config::MODULE_ID, 'sender-payer-delline')),
                     'freight_type||text' => Option::get(Config::MODULE_ID, 'order-freight-type-delline') ?? '',
                 ),
                 'delivery' => array(
@@ -532,10 +544,8 @@ class ExportFileds {
         }
 
         if ( $name === 'pecom' ) {
-            $date = new DateTime();
-            $date->modify('+1 day');
-            $produce_date = $date->format('Y-m-d');
-
+            // Характер груза берётся из настроек ТК на сервере (Unloading::defaultFieldApiCreate),
+            // дата передачи груза по умолчанию не подставляется — как в WP 3.2.06.
             $result = array(
                 'sender[identity]' => array(
                     'type||select||' . Loc::getMessage('ADDFIELDS_PECOM_SENDER_ENTITY') => self::moveToFront(
@@ -559,11 +569,14 @@ class ExportFileds {
                 ),
                 'receiver' => array(
                     'last_name||text' => '',
+                    // Для юрлица/ИП наименование уходит в receiver.name (см. unloading.php);
+                    // значение по умолчанию подставляет форма выгрузки из свойства заказа.
+                    'company||text||' . Loc::GetMessage("ADDFIELDS_COMPANY_PECOM_RECEIVER") => '',
                 ),
                 'receiver[identity]' => array(
-                    // Тип получателя (юрлицо/ИП/физлицо) — как и у отправителя, определяет
-                    // у МС видимость документа vs реквизитов организации.
-                    'type||select||' . Loc::GetMessage("ADDFIELDS_TYPE_PECOM_RECEIVER") => Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_ORG_TYPE_PECOM") ?? [],
+                    // Тип получателя (1 — юрлицо, 2 — ИП, 3 — физлицо): физлицу нужен
+                    // документ (если не выбрана выдача по СМС), юрлицу/ИП — наименование и ИНН.
+                    'type||select||' . Loc::GetMessage("ADDFIELDS_TYPE_PECOM_RECEIVER") => self::moveToFront(Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_ORG_TYPE_PECOM") ?? [], '3'),
                     'document_type||select' => Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_DOCUMENT_TYPE_PECOM") ?? [],
                     'passport_series||text||' . Loc::GetMessage("ADDFIELDS_PASSPORT_SERIES_PECOM") => '',
                     'passport_number||text||' . Loc::GetMessage("ADDFIELDS_PASSPORT_NUMBER_PECOM") => '',
@@ -575,12 +588,11 @@ class ExportFileds {
                     'inn||text||' . Loc::GetMessage("ADDFIELDS_INN_PECOM_RECEIVER") => '',
                 ),
                 'order' => array(
-                    'content||text' => Option::get(Config::MODULE_ID, 'order-content-pecom') ?? '',
                     'payer||select' => self::moveToFront(self::payerValues(), Option::get(Config::MODULE_ID, 'sender-payer-pecom')),
                 ),
                 'delivery' => array(
-                    'produce_date||date' => $produce_date,
                     'simplified_issuance||checkbox' => 'checked',
+                    'produce_date||date' => '',
                 )
             );
         }
@@ -594,10 +606,8 @@ class ExportFileds {
         }
 
         if ( $name === 'baikal' ) {
-            $date = new DateTime();
-            $date->modify('+1 day');
-            $produce_date = $date->format('Y-m-d');
-
+            // Как в WP 3.2.07: интервал забора фиксирован (09:00–18:00, см. unloading.php),
+            // характер груза берётся из настроек, реквизиты получателя заполняются по заказу.
             $result = array(
                 'hr' => array(
                     'sender||hr' => ''
@@ -624,31 +634,27 @@ class ExportFileds {
                     'receiver||hr' => ''
                 ),
                 'receiver[identity]' => array(
-                    'type||select||' . Loc::GetMessage("ADDFIELDS_TYPE_BAIKAL") => self::moveToFront(Loc::GetMessage('ESHOP_LOGISTIC_HELPERS_TYPE_BAIKAL_1'), Option::get(Config::MODULE_ID, 'receiver-type-baikal')),
-                    'passport_series||text||' . Loc::GetMessage("ADDFIELDS_PASSPORT_SERIES_BAIKAL") => Option::get(Config::MODULE_ID, 'receiver-passport-series-baikal'),
-                    'passport_number||text||' . Loc::GetMessage("ADDFIELDS_PASSPORT_NUMBER_BAIKAL") => Option::get(Config::MODULE_ID, 'receiver-passport-number-baikal'),
+                    'type||select||' . Loc::GetMessage("ADDFIELDS_TYPE_BAIKAL") => array('' => Loc::getMessage('ESHOP_LOGISTIC_HELPERS_SELECT_NONE')) + Loc::GetMessage('ESHOP_LOGISTIC_HELPERS_TYPE_BAIKAL_1'),
+                    'passport_series||text||' . Loc::GetMessage("ADDFIELDS_PASSPORT_SERIES_BAIKAL") => '',
+                    'passport_number||text||' . Loc::GetMessage("ADDFIELDS_PASSPORT_NUMBER_BAIKAL") => '',
                 ),
                 'receiver[requisites]' => array(
-                    'inn||text' => Option::get(Config::MODULE_ID, 'receiver-inn-baikal'),
-                    'kpp||text' => Option::get(Config::MODULE_ID, 'receiver-kpp-baikal'),
+                    'inn||text' => '',
                 ),
                 'hr3' => array(
                     'empty||hr' => ''
                 ),
                 'order' => array(
-                    'content||text' => Option::get(Config::MODULE_ID, 'order-content-baikal') ?? '',
                     'payer||select||' . Loc::GetMessage("ADDFIELDS_PAYER_BAIKAL") => self::moveToFront(self::payerValues(), Option::get(Config::MODULE_ID, 'sender-payer-baikal')),
                 ),
                 'delivery[location_from][pick_up_data]' => array(
-                    'date||date' => $produce_date,
-                    'time_from||time' => Option::get(Config::MODULE_ID, 'sender-time-from-baikal'),
-                    'time_to||time' => Option::get(Config::MODULE_ID, 'sender-time-to-baikal'),
-                    'lift||checkbox' => '',
-                    'floor||text' => '',
-                    'comment||text' => Option::get(Config::MODULE_ID, 'sender-pickup-comment-baikal') ?? '',
+                    'date||date||' . Loc::GetMessage("ADDFIELDS_PICKUP_DATE_BAIKAL") => '',
+                ),
+                'delivery[location_from]' => array(
+                    'comment||textarea||' . Loc::GetMessage("ADDFIELDS_PICKUP_COMMENT_BAIKAL") => Option::get(Config::MODULE_ID, 'sender-pickup-comment-baikal'),
                 ),
                 'delivery[location_to]' => array(
-                    'comment||text' => '',
+                    'comment||textarea||' . Loc::GetMessage("ADDFIELDS_ADDRESS_COMMENT_BAIKAL") => '',
                 ),
             );
         }

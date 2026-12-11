@@ -297,7 +297,11 @@ class Unloading
      */
     private $pollAfterCreate = array(
         'sdek'  => array('attempts' => 1, 'firstDelay' => 3, 'retryDelay' => 3),
-        'pecom' => array('attempts' => 3, 'firstDelay' => 8, 'retryDelay' => 2),
+        // ПЭК: два запроса (3 с + 2 с) укладываются в окно синхронного AJAX; не дождались —
+        // заявка остаётся "ожидает подтверждения", трек подхватит агент (как в WP 3.2.06).
+        'pecom' => array('attempts' => 2, 'firstDelay' => 3, 'retryDelay' => 2),
+        // Байкал Сервис: необязательный follow-up за номером/статусом (WP 3.2.07).
+        'baikal' => array('attempts' => 1, 'firstDelay' => 3, 'retryDelay' => 3),
     );
 
     public function params_delivery_init($data)
@@ -335,6 +339,10 @@ class Unloading
         if (!empty($result['data']['errors']) && !isset($result['errors'])) {
             $result['errors'] = $result['data']['errors'];
         }
+        // ПЭК может вернуть отказ уже в ответе create — в state.errors.
+        if (($data['delivery_id'] ?? '') === 'pecom' && !empty($result['data']['state']['errors']) && !isset($result['errors'])) {
+            $result['errors'] = $result['data']['state']['errors'];
+        }
 
         if (!isset($result['errors'])) {
             if(!isset($data['order_id']))
@@ -360,6 +368,11 @@ class Unloading
 
             $trackOrderId = $shippingMethods['answer']['order']['id'];
             $poll = $this->pollAfterCreate[$deliveryId];
+            if ($deliveryId === 'pecom') {
+                // Флаг ставим до опроса: таймаут PHP во время ожидания не должен оставить
+                // заказ "выгруженным" без признака, что подтверждение ТК ещё не получено.
+                $this->setPendingConfirmation($orderId, true);
+            }
             $resultGet = $this->pollExportStatus($deliveryId, $trackOrderId, $poll['attempts'], $poll['firstDelay'], $poll['retryDelay']);
 
             $hasError = isset($resultGet['errors']) || !empty($resultGet['data']['state']['errors']);
@@ -398,15 +411,24 @@ class Unloading
                 return $result;
             }
 
-            // Остальные службы из pollAfterCreate (сейчас — pecom): если за все попытки
-            // трек так и не подтверждён — это не ошибка, а асинхронное подтверждение на
-            // стороне ТК. Помечаем заказ флагом и оставляем на следующую проверку статуса
-            // (вручную либо агентом UnloadingHandler).
-            if (!$hasError && isset($resultGet['data']) && $resultGet['data']) {
+            // ПЭК отклонил заявку при асинхронной проверке — в ЛК её нет, откатываем
+            // сохранённый ответ create(), чтобы заказ можно было выгрузить заново.
+            if ($deliveryId === 'pecom' && !empty($resultGet['data']['state']['errors'])) {
+                $this->saveShippingMethodsAnswer($orderId, null);
                 $this->setPendingConfirmation($orderId, false);
+                $resultGet['errors'] = $resultGet['data']['state']['errors'];
+                return $resultGet;
+            }
+
+            // Остальные службы из pollAfterCreate (pecom, baikal): если трек/статус так и
+            // не пришёл — это не ошибка, а асинхронное подтверждение на стороне ТК. У ПЭК
+            // заказ остаётся с флагом "ожидает подтверждения" до следующей проверки статуса
+            // (вручную либо агентом UnloadingHandler).
+            if (!$hasError && self::isExportConfirmed($resultGet['data'] ?? null)) {
+                if ($deliveryId === 'pecom') {
+                    $this->setPendingConfirmation($orderId, false);
+                }
                 $this->saveShippingMethodsAnswer($orderId, $resultGet['data']);
-            } else {
-                $this->setPendingConfirmation($orderId, true);
             }
             $this->applyAfterExportStatus($orderId);
         }
@@ -588,6 +610,28 @@ class Unloading
         return false;
     }
 
+    /** Подтвердила ли ТК заявку: в ответе get есть код статуса или номер/трек.
+     * @param mixed $data
+     * @return bool
+     */
+    public static function isExportConfirmed($data)
+    {
+        return is_array($data) && empty($data['state']['errors'])
+            && (!empty($data['state']['status']['code']) || !empty($data['state']['number']));
+    }
+
+    /** Сохраняет ответ get (статус/номер у ТК), полученный агентом опроса статусов.
+     * @param int $orderId
+     * @param array $data
+     */
+    public function saveStatusAnswer($orderId, array $data)
+    {
+        if (!self::isExportConfirmed($data)) {
+            return;
+        }
+        $this->saveShippingMethodsAnswer($orderId, $data);
+    }
+
     /** Опрашивает статус заказа у ТК (action=get) с повторами — номер/трек у части служб
      * появляются не сразу при создании.
      * @param string $service
@@ -614,8 +658,11 @@ class Unloading
                 'fake' => Config::API_FAKE_MODE,
             ));
 
-            $hasError = isset($resultGet['errors']) || !empty($resultGet['data']['state']['errors']);
-            if (!$hasError && isset($resultGet['data'])) {
+            if (!empty($resultGet['data']['state']['errors'])) {
+                break;
+            }
+            $hasError = isset($resultGet['errors']);
+            if (!$hasError && isset($resultGet['data']) && ($service !== 'pecom' || self::isExportConfirmed($resultGet['data']))) {
                 break;
             }
         }
@@ -652,6 +699,14 @@ class Unloading
             unset($data['delivery']['take_payment']);
         }
 
+        // Деловые линии: имя/телефон отправителя на форме — это контактное лицо
+        // контрагента (sender[counteragent]), отдельных полей sender-name/phone там нет.
+        if ($deliveryId === 'delline') {
+            $data['sender-name'] = $data['sender']['counteragent']['contact'] ?? $data['sender-name'] ?? Option::get(Config::MODULE_ID, 'sender-name');
+            $data['sender-phone'] = $data['sender']['counteragent']['phone'] ?? $data['sender-phone'] ?? Option::get(Config::MODULE_ID, 'sender-phone');
+            $data['comment'] = $data['comment'] ?? Option::get(Config::MODULE_ID, 'order-comment-delline');
+        }
+
         $defaultFields = array(
             'key' => $apiKey, //Ключ доступа
             'action' => 'create', //Значение: create
@@ -662,17 +717,17 @@ class Unloading
             'fake' => Config::API_FAKE_MODE,
             'order' => array(
                 'id' => $data['order_id'], //Идентификатор заказа на сайте.
-                'comment' => $data['comment'],
+                'comment' => $data['comment'] ?? '',
             ),
             'receiver' => array( //Данные получателя
-                'name' => $data['receiver-name'],
+                'name' => $data['receiver-name'] ?? '',
                 'phone' => $data['receiver-phone'],
                 'email' => $data['receiver-email'] ?? '',
             ),
             'sender' => array( //Данные отправителя
-                'name' => $data['sender-name'],
-                'phone' => $data['sender-phone'],
-                'email' => $data['sender-email'],
+                'name' => $data['sender-name'] ?? '',
+                'phone' => $data['sender-phone'] ?? '',
+                'email' => $data['sender-email'] ?? '',
             ),
             'delivery' => array(
                 'type' => $data['delivery_type'],
@@ -793,6 +848,22 @@ class Unloading
             if ($identity) {
                 $defaultFields['sender']['identity'] = $identity;
             }
+
+            // Юрлицо/ИП: наименование компании получателя передаётся в receiver.name.
+            $receiverCompany = trim((string)($defaultFields['receiver']['company'] ?? ''));
+            unset($defaultFields['receiver']['company'], $defaultFields['receiver']['requisites']['kpp']);
+            if ((string)($defaultFields['receiver']['identity']['type'] ?? '') !== '3' && $receiverCompany !== '') {
+                $defaultFields['receiver']['name'] = $receiverCompany;
+            }
+            $defaultFields['order']['content'] = Option::get(Config::MODULE_ID, 'order-content-pecom');
+        }
+
+        if ($deliveryId === 'delline') {
+            $defaultFields = self::prepareDellineFields($defaultFields, $data);
+        }
+
+        if ($deliveryId === 'baikal') {
+            $defaultFields = self::prepareBaikalFields($defaultFields, $data);
         }
 
         if ($deliveryId === 'integral') {
@@ -879,6 +950,114 @@ class Unloading
         }
 
         return $defaultFields;
+    }
+
+    /**
+     * Деловые линии (портировано из WP 3.2.08): отправитель — контрагент с контактным лицом,
+     * заказчик перевозки — из настроек; получатель-физлицо передаёт документ, юрлицо/ИП — ИНН
+     * (юрлицо — ещё и ОПФ в receiver.identity.type).
+     * @param array $fields
+     * @param array $data
+     * @return array
+     */
+    private static function prepareDellineFields(array $fields, array $data): array
+    {
+        $sender = $fields['sender'] ?? [];
+        unset($sender['counterparty'], $sender['requester']);
+        $requester = (string)Option::get(Config::MODULE_ID, 'sender-uid-delline');
+        if ($requester !== '') {
+            $sender['requester'] = $requester;
+        }
+
+        $counteragentDefaults = [
+            'form' => Option::get(Config::MODULE_ID, 'sender-counteragent-from-delline', ExportFileds::DELLINE_DEFAULT_SENDER_FORM),
+            'name' => (string)Option::get(Config::MODULE_ID, 'sender-counteragent-name-delline'),
+            'inn' => (string)Option::get(Config::MODULE_ID, 'sender-counteragent-inn-delline'),
+            'contact' => (string)Option::get(Config::MODULE_ID, 'sender-name'),
+            'phone' => (string)Option::get(Config::MODULE_ID, 'sender-phone'),
+        ];
+        $counteragent = array_replace(
+            $counteragentDefaults,
+            array_intersect_key((array)($sender['counteragent'] ?? []), $counteragentDefaults)
+        );
+        $counteragent['contact'] = (string)($data['sender-name'] ?? $counteragent['contact']);
+        $counteragent['phone'] = (string)($data['sender-phone'] ?? $counteragent['phone']);
+        unset($sender['counteragent']);
+        if ($counteragent['name'] !== '' || $counteragent['inn'] !== '') {
+            $sender['counteragent'] = $counteragent;
+        }
+        if (($fields['order']['payer'] ?? '') === 'third'
+            && ($counteragentDefaults['name'] !== '' || $counteragentDefaults['inn'] !== '')) {
+            $fields['third'] = $counteragentDefaults;
+        }
+        $fields['sender'] = $sender;
+
+        $receiver = $fields['receiver'] ?? [];
+        $legal = (string)($receiver['legal'] ?? '1');
+        $identity = (array)($receiver['identity'] ?? []);
+        $opf = (string)($identity['type'] ?? $receiver['type'] ?? '');
+        unset($receiver['type']);
+        $receiver['legal'] = $legal;
+        if ($legal === '1') {
+            unset($receiver['requisites']);
+            $receiver['identity'] = ['type' => $legal] + array_intersect_key($identity, array_flip([
+                'document_type', 'passport_series', 'passport_number',
+            ]));
+        } else {
+            $receiver['identity'] = ['type' => $legal === '3' && $opf !== '' && $opf !== '0' ? $opf : $legal];
+        }
+        $fields['receiver'] = $receiver;
+
+        return $fields;
+    }
+
+    /**
+     * Байкал Сервис (портировано из WP 3.2.07): интервал забора фиксирован 09:00–18:00,
+     * характер груза — из настроек, реквизиты получателя — только для выбранного типа.
+     * @param array $fields
+     * @param array $data
+     * @return array
+     */
+    private static function prepareBaikalFields(array $fields, array $data): array
+    {
+        if ((string)($fields['sender']['email'] ?? '') === '') {
+            $fields['sender']['email'] = (string)(Option::get(Config::MODULE_ID, 'sender-email-baikal') ?: Option::get(Config::MODULE_ID, 'sender-email'));
+        }
+        if ((string)($fields['sender']['legal'] ?? '') === '2') {
+            unset($fields['sender']['company']);
+        }
+
+        $receiverType = (string)($fields['receiver']['identity']['type'] ?? '');
+        unset($fields['receiver']['requisites']['kpp']);
+        if ($receiverType !== '1') {
+            unset($fields['receiver']['identity']['passport_series'], $fields['receiver']['identity']['passport_number']);
+        }
+        if ($receiverType === '1' || $receiverType === '' || empty($fields['receiver']['requisites'])) {
+            unset($fields['receiver']['requisites']);
+        }
+        if ($receiverType === '') {
+            unset($fields['receiver']['identity']);
+        }
+
+        $fields['order']['content'] = (string)Option::get(Config::MODULE_ID, 'order-content-baikal');
+        unset($fields['delivery']['produce_date']);
+
+        if (($data['pick_up'] ?? '') == '1') {
+            $fields['delivery']['location_from']['pick_up_data'] = [
+                'date' => $data['delivery']['location_from']['pick_up_data']['date'] ?? '',
+                'time_from' => '09:00',
+                'time_to' => '18:00',
+            ];
+            $fields['delivery']['location_from']['comment'] = $data['delivery']['location_from']['comment']
+                ?? (string)Option::get(Config::MODULE_ID, 'sender-pickup-comment-baikal');
+        } else {
+            unset($fields['delivery']['location_from']['pick_up_data'], $fields['delivery']['location_from']['comment']);
+        }
+        if (($data['delivery_type'] ?? '') !== 'door') {
+            unset($fields['delivery']['location_to']['comment']);
+        }
+
+        return $fields;
     }
 
     /**
