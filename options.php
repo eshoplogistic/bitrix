@@ -291,6 +291,18 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
         $fieldsFeatures[$item['ID']] = $label;
     }
 
+    // Порядок выбранных полей = приоритет поиска адреса (первое заполненное).
+    // Штатный multiselectbox отправляет значения в порядке <option> в DOM, поэтому
+    // выбранные выводим первыми в сохранённом порядке; settings.js
+    // (eslAddressOrderInit) переставляет <option> при изменении порядка пользователем.
+    $fieldsFeaturesOrdered = array();
+    foreach ($addressRequarSelected as $selectedId) {
+        if (isset($fieldsFeatures[$selectedId])) {
+            $fieldsFeaturesOrdered[$selectedId] = $fieldsFeatures[$selectedId];
+        }
+    }
+    $fieldsFeatures = $fieldsFeaturesOrdered + $fieldsFeatures;
+
     // Настройки по умолчанию для выгрузки заказов по каждой службе доставки (ТК).
     // Общий набор полей строится циклом по списку служб, чтобы не дублировать одинаковые
     // 11 полей 14 раз; уникальные для отдельных ТК поля описаны в $transportServiceNiche.

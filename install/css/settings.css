@@ -1519,6 +1519,31 @@ input[name="status-form"] {
 .esl-dimpriority__row-remove:hover { color: #dc2626; }
 .esl-dimpriority__empty { padding: 8px; font-size: 12px; color: var(--esl-text-faint); font-style: italic; }
 
+/* ---------- Поле для адреса доставки: порядок = приоритет (settings.js, eslAddressOrderInit) ---------- */
+.esl-addrorder { max-width: 560px; }
+.esl-addrorder .esl-dimpriority__row {
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+    grid-template-areas: none;
+    align-items: center;
+}
+.esl-addrorder .esl-dimpriority__row > * { grid-area: auto; }
+.esl-addrorder__move {
+    border: 1px solid var(--esl-border);
+    background: #fff;
+    color: var(--esl-text-muted);
+    border-radius: var(--esl-radius-sm);
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+}
+.esl-addrorder__move:hover:not(:disabled) { border-color: var(--esl-accent); color: var(--esl-accent); }
+.esl-addrorder__move:disabled { opacity: 0.35; cursor: default; }
+.esl-addrorder__footer { padding: 0 10px 8px; }
+#edit select.esl-addrorder__add { width: 100% !important; box-sizing: border-box; }
+
 /* ---------- Ключи widget для доп. сайтов (options.php, секция "Доступ") ---------- */
 /* Тултип у этого заголовка сидит близко к верху ячейки note — всплывая вверх
    (.esl-hint__tip: bottom:130% по умолчанию), упирается в край и обрезается

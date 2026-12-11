@@ -128,21 +128,27 @@ class CalculateHandler
         if (!$locationCode) {
             $addressRequarOption = \Bitrix\Main\Config\Option::get(Config::MODULE_ID, 'api_address_requar');
             if ($addressRequarOption) {
-                $addressRequarIds = array_filter(explode(',', $addressRequarOption));
+                $addressRequarIds = array_filter(array_map('trim', explode(',', $addressRequarOption)));
+                // Перебираем в порядке из настройки (это приоритет), а не в порядке свойств заказа
+                $propsById = array();
                 foreach ($props as $prop) {
                     if ($prop->isUtil()) continue;
                     $arProp = $prop->getProperty();
-                    if (in_array((string)$arProp['ID'], $addressRequarIds)) {
-                        $val = $prop->getValue();
-                        if ($val) {
-                            if ($arProp['TYPE'] === 'LOCATION') {
-                                $locationCode = $val;
-                            } else {
-                                $addressFieldCityName = $val;
-                                $locationCode = $val;
-                            }
-                            break;
+                    $propsById[(string)$arProp['ID']] = $prop;
+                }
+                foreach ($addressRequarIds as $reqId) {
+                    if (!isset($propsById[$reqId])) continue;
+                    $prop = $propsById[$reqId];
+                    $arProp = $prop->getProperty();
+                    $val = $prop->getValue();
+                    if ($val) {
+                        if ($arProp['TYPE'] === 'LOCATION') {
+                            $locationCode = $val;
+                        } else {
+                            $addressFieldCityName = $val;
+                            $locationCode = $val;
                         }
+                        break;
                     }
                 }
             }

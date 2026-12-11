@@ -853,6 +853,134 @@ function eslDimInit() {
 BX.ready(eslDimInit);
 
 
+// ---------- Поле для адреса доставки (options.php, api_address_requar) ----------
+// Порядок выбранных полей — приоритет поиска адреса. Штатный multiselect остаётся
+// в форме (скрытым) и сохраняется как обычно: он отправляет значения в порядке
+// <option> в DOM, поэтому при каждом изменении выбранные <option> переставляются
+// в начало в порядке списка. Состояние живёт только в самом <select>.
+
+function eslAddressOrderSelected(select) {
+    return Array.prototype.filter.call(select.options, function (o) { return o.selected; });
+}
+
+function eslAddressOrderApply(select, orderedOptions) {
+    Array.prototype.forEach.call(select.options, function (o) { o.selected = false; });
+    // insertBefore в обратном порядке — выбранные оказываются в начале по порядку
+    for (var i = orderedOptions.length - 1; i >= 0; i--) {
+        orderedOptions[i].selected = true;
+        select.insertBefore(orderedOptions[i], select.firstChild);
+    }
+}
+
+function eslAddressOrderRender(select, widget) {
+    var rows = widget.querySelector('.esl-dimpriority__rows');
+    var add = widget.querySelector('.esl-addrorder__add');
+    var selected = eslAddressOrderSelected(select);
+    rows.innerHTML = '';
+
+    if (!selected.length) {
+        var empty = document.createElement('div');
+        empty.className = 'esl-dimpriority__empty';
+        empty.textContent = BX.message('ESHOP_LOGISTIC_SETTINGS_ADDR_EMPTY');
+        rows.appendChild(empty);
+    }
+
+    function move(index, delta) {
+        var list = eslAddressOrderSelected(select);
+        var target = index + delta;
+        if (target < 0 || target >= list.length) return;
+        var tmp = list[index];
+        list[index] = list[target];
+        list[target] = tmp;
+        eslAddressOrderApply(select, list);
+        eslAddressOrderRender(select, widget);
+    }
+
+    function button(cls, text, title, disabled, handler) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = cls;
+        b.textContent = text;
+        b.title = title;
+        b.setAttribute('aria-label', title);
+        b.disabled = disabled;
+        b.addEventListener('click', handler);
+        return b;
+    }
+
+    selected.forEach(function (option, index) {
+        var row = document.createElement('div');
+        row.className = 'esl-dimpriority__row';
+
+        var order = document.createElement('span');
+        order.className = 'esl-dimpriority__row-order';
+        order.textContent = (index + 1) + '.';
+        row.appendChild(order);
+
+        var name = document.createElement('span');
+        name.className = 'esl-dimpriority__row-name';
+        name.textContent = option.textContent;
+        name.title = option.textContent;
+        row.appendChild(name);
+
+        row.appendChild(button('esl-addrorder__move', '↑', BX.message('ESHOP_LOGISTIC_SETTINGS_ADDR_UP'), index === 0, function () { move(index, -1); }));
+        row.appendChild(button('esl-addrorder__move', '↓', BX.message('ESHOP_LOGISTIC_SETTINGS_ADDR_DOWN'), index === selected.length - 1, function () { move(index, 1); }));
+        row.appendChild(button('esl-dimpriority__row-remove', '×', BX.message('ESHOP_LOGISTIC_SETTINGS_DIM_REMOVE_TITLE'), false, function () {
+            var list = eslAddressOrderSelected(select);
+            list.splice(index, 1);
+            eslAddressOrderApply(select, list);
+            eslAddressOrderRender(select, widget);
+        }));
+
+        rows.appendChild(row);
+    });
+
+    // Выпадающий список "Добавить поле" — только невыбранные
+    add.innerHTML = '';
+    var placeholder = document.createElement('option');
+    placeholder.value = '';
+    placeholder.textContent = BX.message('ESHOP_LOGISTIC_SETTINGS_ADDR_ADD');
+    add.appendChild(placeholder);
+    Array.prototype.forEach.call(select.options, function (o) {
+        if (o.selected) return;
+        var opt = document.createElement('option');
+        opt.value = o.value;
+        opt.textContent = o.textContent;
+        add.appendChild(opt);
+    });
+    add.disabled = add.options.length <= 1;
+}
+
+function eslAddressOrderInit() {
+    var select = document.querySelector('select[name="api_address_requar[]"]');
+    if (!select || select.dataset.eslAddrOrder) return;
+    select.dataset.eslAddrOrder = '1';
+
+    var widget = document.createElement('div');
+    widget.className = 'esl-dimpriority__axis esl-addrorder';
+    widget.innerHTML = '<div class="esl-dimpriority__rows"></div>'
+        + '<div class="esl-addrorder__footer"><select class="esl-addrorder__add"></select></div>';
+    select.parentNode.insertBefore(widget, select.nextSibling);
+    select.style.display = 'none';
+
+    widget.querySelector('.esl-addrorder__add').addEventListener('change', function () {
+        var value = this.value;
+        if (!value) return;
+        var list = eslAddressOrderSelected(select);
+        var option = Array.prototype.find.call(select.options, function (o) { return o.value === value; });
+        if (option) list.push(option);
+        eslAddressOrderApply(select, list);
+        eslAddressOrderRender(select, widget);
+    });
+
+    // Привести DOM к порядку выбранных (на случай, если сервер вывел иначе)
+    eslAddressOrderApply(select, eslAddressOrderSelected(select));
+    eslAddressOrderRender(select, widget);
+}
+
+BX.ready(eslAddressOrderInit);
+
+
 // ---------- Дополнительные города отправки (options.php, eslSenderCitiesField) ----------
 // Список хранится JSON в скрытом поле sender_cities, сохраняется вместе с формой настроек.
 

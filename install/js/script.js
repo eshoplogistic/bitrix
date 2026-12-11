@@ -32,6 +32,9 @@ BX.namespace('EShopLogistic.Delivery.sale_order_ajax');
                 if (addressRequar.value && addressRequar.value !== '0') {
                     let locationFields = document.getElementById('eslogic-location-fields');
                     let locationIds = (locationFields && locationFields.value) ? locationFields.value.split(',').map(s => s.trim()) : [];
+                    // Порядок в настройке = приоритет: берём первое заполненное поле,
+                    // если заполненных нет — первое найденное на форме
+                    let firstFound = null;
                     const addressRequarArr = addressRequar.value.split(',')
                     addressRequarArr.forEach((val) => {
                         val = val.trim();
@@ -39,10 +42,17 @@ BX.namespace('EShopLogistic.Delivery.sale_order_ajax');
                         if (locationIds.indexOf(val) !== -1) return;
                         let el = document.querySelector('[name=ORDER_PROP_'+val+']');
                         if (typeof(el) != 'undefined' && el != null){
-                            locationInput = el;
-                            isAddressName = true;
+                            if (!firstFound) firstFound = el;
+                            if (!isAddressName && el.value && el.value.trim() !== '') {
+                                locationInput = el;
+                                isAddressName = true;
+                            }
                         }
                     })
+                    if (!isAddressName && firstFound) {
+                        locationInput = firstFound;
+                        isAddressName = true;
+                    }
                 }
             }
 
