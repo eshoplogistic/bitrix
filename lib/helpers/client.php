@@ -65,6 +65,11 @@ class Client
         // реально ушло в API, — не должен зависеть от судьбы записи с ответом).
         $this->eslWriteRequestLog($apiParams);
 
+        // Создание заказа у ТК (delivery/order, action=create) синхронно ждёт ответа
+        // перевозчика и может занимать больше 5 секунд — даём ему 30 (WP 3.2.14).
+        $timeout = self::isOrderCreate($this->url, $apiParams) ? 30 : 5;
+        $this->httpClient->setStreamTimeout($timeout);
+
         $querySuccess = $this->httpClient->query($httpMethod, $this->url, $apiParams);
         $httpResult = $this->httpClient->getResult();
 
@@ -72,7 +77,7 @@ class Client
             // Повторяем запрос только при настоящем сетевом сбое (query() вернул false).
             // Раньше проверялось !$httpResult, из-за чего валидный, но пустой/"0" ответ
             // сервера трактовался как ошибка и запрос (в т.ч. создание отправления у ТК) дублировался.
-            $httpResult = $this->alternativeCurlPost($this->url, $apiParams);
+            $httpResult = $this->alternativeCurlPost($this->url, $apiParams, $timeout);
         }
 
         if($this->log == 'Y')
@@ -86,7 +91,13 @@ class Client
             return \Bitrix\Main\Web\Json::decode($httpResult);
     }
 
-    public function alternativeCurlPost($url, $body = null)
+    private static function isOrderCreate(string $url, array $params): bool
+    {
+        return ($params['action'] ?? '') === 'create'
+            && substr($url, -strlen('/delivery/order')) === '/delivery/order';
+    }
+
+    public function alternativeCurlPost($url, $body = null, $timeout = 5)
     {
         $curl = curl_init();
         curl_setopt($curl, CURLOPT_URL, $url);
@@ -94,7 +105,7 @@ class Client
         // Это уже fallback после сбоя основного клиента — держим его в том же бюджете (5с
         // на весь запрос, CURLOPT_TIMEOUT ограничивает коннект+чтение вместе), а не даём ему
         // отдельные 10 секунд поверх уже потраченных на первую попытку.
-        curl_setopt($curl, CURLOPT_TIMEOUT, 5);
+        curl_setopt($curl, CURLOPT_TIMEOUT, (int)$timeout);
         curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 2);
         curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, true);
         curl_setopt($curl, CURLOPT_POST, 1);

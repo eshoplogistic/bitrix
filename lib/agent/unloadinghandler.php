@@ -142,9 +142,9 @@ class UnloadingHandler
                 if ($confirmed && $unloading->getPendingConfirmation($orderId)) {
                     $unloading->clearPendingConfirmation($orderId);
                 }
-                // ПЭК и Байкал Сервис присылают номер/статус асинхронно — сохраняем их в
-                // заказ, чтобы он показывался без повторной выгрузки (как в WP 3.2.07).
-                if ($confirmed && in_array($serviceSlug, ['pecom', 'baikal'], true)) {
+                // ПЭК, Байкал Сервис и DPD присылают номер/статус асинхронно — сохраняем их в
+                // заказ, чтобы он показывался без повторной выгрузки (как в WP 3.2.07/3.2.12).
+                if ($confirmed && in_array($serviceSlug, ['pecom', 'baikal', 'dpd'], true)) {
                     $unloading->saveStatusAnswer($orderId, $status['data']);
                 }
             }else{

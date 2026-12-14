@@ -302,6 +302,8 @@ class Unloading
         'pecom' => array('attempts' => 2, 'firstDelay' => 3, 'retryDelay' => 2),
         // Байкал Сервис: необязательный follow-up за номером/статусом (WP 3.2.07).
         'baikal' => array('attempts' => 1, 'firstDelay' => 3, 'retryDelay' => 3),
+        // DPD: так же один follow-up за номером/статусом, ошибки не откатывают выгрузку (WP 3.2.12).
+        'dpd' => array('attempts' => 1, 'firstDelay' => 3, 'retryDelay' => 3),
     );
 
     public function params_delivery_init($data)
@@ -375,7 +377,8 @@ class Unloading
             }
             $resultGet = $this->pollExportStatus($deliveryId, $trackOrderId, $poll['attempts'], $poll['firstDelay'], $poll['retryDelay']);
 
-            $hasError = isset($resultGet['errors']) || !empty($resultGet['data']['state']['errors']);
+            $hasError = isset($resultGet['errors']) || !empty($resultGet['data']['state']['errors'])
+                || (in_array($deliveryId, ['baikal', 'dpd'], true) && !empty($resultGet['data']['errors']));
             $hasNumber = isset($resultGet['data']['state']['number']);
 
             if ($deliveryId === 'sdek') {
@@ -616,7 +619,8 @@ class Unloading
      */
     public static function isExportConfirmed($data)
     {
-        return is_array($data) && empty($data['state']['errors'])
+        // Ошибки могут прийти и в data.errors (например, у DPD) — такой ответ не подтверждение.
+        return is_array($data) && empty($data['state']['errors']) && empty($data['errors'])
             && (!empty($data['state']['status']['code']) || !empty($data['state']['number']));
     }
 
@@ -839,11 +843,22 @@ class Unloading
                 $identity['type'] = $identity['org_type'];
                 unset($identity['org_type']);
             }
-            if ((string)($identity['type'] ?? '') === '3' && isset($data['sender']['name'])) {
-                // The carrier expects patronymic in last_name and surname in patronymic.
-                $identity['first_name'] = $defaultFields['sender']['name'];
-                $identity['last_name'] = $defaultFields['sender']['patronymic'] ?? '';
-                $identity['patronymic'] = $defaultFields['sender']['last_name'] ?? '';
+            $senderType = (string)($identity['type'] ?? '');
+            if ($senderType === '3') {
+                // Физлицо: реквизиты организации не передаём (WP 3.2.10).
+                unset($defaultFields['sender']['requisites']);
+                if (isset($data['sender']['name'])) {
+                    // The carrier expects patronymic in last_name and surname in patronymic.
+                    $identity['first_name'] = $defaultFields['sender']['name'];
+                    $identity['last_name'] = $defaultFields['sender']['patronymic'] ?? '';
+                    $identity['patronymic'] = $defaultFields['sender']['last_name'] ?? '';
+                }
+            } elseif (in_array($senderType, ['1', '2'], true)) {
+                // Юрлицо/ИП: из identity остаётся только тип, документ и ФИО физлица не
+                // передаются, имя отправителя — контактное лицо (WP 3.2.10).
+                $identity = array_intersect_key($identity, ['type' => true]);
+                $defaultFields['sender']['name'] = (string)($data['sender-name'] ?? '');
+                unset($defaultFields['sender']['last_name'], $defaultFields['sender']['patronymic']);
             }
             if ($identity) {
                 $defaultFields['sender']['identity'] = $identity;
@@ -1028,7 +1043,10 @@ class Unloading
         }
 
         $receiverType = (string)($fields['receiver']['identity']['type'] ?? '');
-        unset($fields['receiver']['requisites']['kpp']);
+        // КПП есть только у организаций: ИП (9) его не передаёт (WP 3.2.11).
+        if ($receiverType === '9') {
+            unset($fields['receiver']['requisites']['kpp']);
+        }
         if ($receiverType !== '1') {
             unset($fields['receiver']['identity']['passport_series'], $fields['receiver']['identity']['passport_number']);
         }

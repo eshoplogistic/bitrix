@@ -144,8 +144,15 @@ class ExportFileds {
         }
         $code = $tariff['code'] ?? '';
         if ($code !== '') {
+            $label = $tariff['name'] ?? $code;
+            if ($carrier === 'dpd') {
+                // У DPD в заказе может быть сохранено служебное название тарифа — показываем
+                // название из справочника тарифов, если код в нём есть (WP 3.2.12).
+                $response = Tariffs::sendExport($carrier);
+                $label = (string)($response['data'][$code] ?? $label);
+            }
             return [
-                'tariffView||readonly||' . Loc::getMessage('ESHOP_LOGISTIC_HELPERS_TARIFF') => $tariff['name'] ?? $code,
+                'tariffView||readonly||' . Loc::getMessage('ESHOP_LOGISTIC_HELPERS_TARIFF') => $label,
                 'tariff||hidden' => $code,
             ];
         }
@@ -351,6 +358,7 @@ class ExportFileds {
                     ),
                     'requisites' => array(
                         'inn' => '',
+                        'kpp' => '',
                     ),
                 ),
                 'order' => array(
@@ -640,6 +648,7 @@ class ExportFileds {
                 ),
                 'receiver[requisites]' => array(
                     'inn||text' => '',
+                    'kpp||text' => '',
                 ),
                 'hr3' => array(
                     'empty||hr' => ''
@@ -668,9 +677,6 @@ class ExportFileds {
         }
 
         if ( $name === 'dpd' ) {
-            $date = new DateTime();
-            $date->modify('+1 day');
-            $produce_date = $date->format('Y-m-d');
             $result = array(
                 'receiver' => array(
                     'email||text||' . Loc::GetMessage("ADDFIELDS_EMAIL_RECEIVER") => ''
@@ -684,7 +690,8 @@ class ExportFileds {
                     'costly||checkbox' => self::isChecked('order-costly-dpd') ? 'checked' : '',
                 ),
                 'delivery' => array(
-                    'produce_date||date' => $produce_date,
+                    // Дату приёма груза не подставляем — менеджер выбирает её сам (WP 3.2.15).
+                    'produce_date||date' => '',
                     // У МС это select с фиксированными интервалами, а не свободный текст —
                     // иначе на форме выгрузки можно ввести значение, которое отклонит API.
                     'produce_time||select' => self::moveToFront(Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_PRODUCE_TIME_DPD"), Option::get(Config::MODULE_ID, 'produce-time-interval-dpd')),

@@ -17,10 +17,10 @@ var ESL_UNLOADING_VISIBILITY_RULES = [
     // "Груз заберёт ТК" (1) — нужен адрес отправителя (pick_up==1 -> ...location_from.address).
     { controller: 'pick_up', values: ['0'], targets: ['sender-terminal'] },
     { controller: 'pick_up', values: ['1'], targets: ['sender-region', 'sender-city', 'sender-street', 'sender-house', 'sender-room'] },
-    // ПЭК: юрлицо/ИП отправителя — нужен документ представителя, физлицо — реквизиты
-    // организации не нужны, зато нужны собственные ФИО (см. Iframe.php / ExportFileds.php МойСклад).
-    { controller: 'sender[identity][type]', values: ['1', '2'], targets: ['sender[identity][document_type]', 'sender[identity][series]', 'sender[identity][number]', 'sender[identity][date]', 'sender[name]', 'sender[last_name]', 'sender[patronymic]'], carrier: 'pecom' },
-    { controller: 'sender[identity][type]', values: ['3'], targets: ['sender[requisites][name]', 'sender[requisites][inn]'], carrier: 'pecom' },
+    // ПЭК: отправитель-физлицо (3) — документ и собственные ФИО, юрлицо/ИП (1/2) —
+    // наименование и ИНН организации (WP 3.2.10). disable — скрытое поле не отправляется.
+    { controller: 'sender[identity][type]', values: ['3'], targets: ['sender[identity][document_type]', 'sender[identity][series]', 'sender[identity][number]', 'sender[identity][date]', 'sender[name]', 'sender[last_name]', 'sender[patronymic]'], carrier: 'pecom', disable: true },
+    { controller: 'sender[identity][type]', values: ['1', '2'], targets: ['sender[requisites][name]', 'sender[requisites][inn]'], carrier: 'pecom', disable: true },
     // ПЭК: получатель-физлицо (3) — фамилия и выдача по СМС (документ — только без
     // выдачи по СМС, см. eslUnloadingApplyPecomDocuments), юрлицо/ИП (1/2) — наименование
     // компании и ИНН (как в WP 3.2.06). Поле "receiver[identity][type]" под тем же именем
@@ -34,6 +34,8 @@ var ESL_UNLOADING_VISIBILITY_RULES = [
     // организациям/ИП; пока тип не выбран, реквизиты не показываются (WP 3.2.07).
     { controller: 'receiver[identity][type]', values: ['1'], targets: ['receiver[identity][passport_series]', 'receiver[identity][passport_number]'], carrier: 'baikal', disable: true },
     { controller: 'receiver[identity][type]', values: ['5', '9', '12'], targets: ['receiver[requisites][inn]'], carrier: 'baikal', disable: true },
+    // КПП — только организациям, у ИП (9) его нет (WP 3.2.11).
+    { controller: 'receiver[identity][type]', values: ['5', '12'], targets: ['receiver[requisites][kpp]'], carrier: 'baikal', disable: true },
     // Байкал Сервис: то же самое для отправителя — "sender[legal]" (1=юрлицо,
     // 2=физлицо, см. ESHOP_LOGISTIC_HELPERS_LEGAL_TYPE_BAIKAL) определяет, нужна ли
     // организационно-правовая форма + реквизиты организации (юрлицо), или серия/номер

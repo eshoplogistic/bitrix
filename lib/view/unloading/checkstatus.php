@@ -49,9 +49,26 @@ $isError = false;
 $errorMessage = '';
 $rows = [];
 
+// Ошибки ТК (например, DPD) приходят в data.errors, errors или state.errors — показываем
+// их текст вместо пустого статуса (WP 3.2.12).
+$statusErrors = array_merge(
+    (array)($status['data']['errors'] ?? []),
+    (array)($status['errors'] ?? []),
+    (array)($status['data']['state']['errors'] ?? [])
+);
+$statusErrorMessages = [];
+array_walk_recursive($statusErrors, static function ($value) use (&$statusErrorMessages) {
+    if (is_scalar($value) && trim((string)$value) !== '') {
+        $statusErrorMessages[] = (string)$value;
+    }
+});
+
 if (isset($status['data']['messages'])) {
     $isError = true;
     $errorMessage = $status['data']['messages'];
+} elseif ($statusErrorMessages) {
+    $isError = true;
+    $errorMessage = implode(' · ', array_unique($statusErrorMessages));
 } elseif (!isset($status['data'])) {
     $isError = true;
     $errorMessage = Loc::GetMessage("ESHOP_LOGISTIC_VIEW_CHECKSTATUS_ERROR");
@@ -59,7 +76,7 @@ if (isset($status['data']['messages'])) {
 
 // Для служб с асинхронным подтверждением (например, ПЭК) отсутствие данных сразу
 // после выгрузки — это ожидаемое состояние, а не ошибка.
-if ($isError && !empty($shippingMethods['pending_confirmation'])) {
+if ($isError && !$statusErrorMessages && !empty($shippingMethods['pending_confirmation'])) {
     $isError = false;
     $rows[] = [Loc::GetMessage("ESHOP_LOGISTIC_VIEW_CHECKSTATUS_INFO_NOW"), Loc::GetMessage("ESHOP_LOGISTIC_VIEW_CHECKSTATUS_PENDING")];
 }

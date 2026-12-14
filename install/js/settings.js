@@ -372,12 +372,13 @@ function convertDateFields(table) {
 // совпадении с которым перечисленные поля показываются, иначе скрываются. Поля
 // адресуются по name, как и везде в этом файле (совпадает с ключом настройки).
 var ESL_VISIBILITY_RULES = [
-    { controller: 'sender-org-type-pecom', values: ['1', '2'], targets: [
+    // ПЭК: физлицо (3) — документ и ФИО, юрлицо/ИП (1/2) — реквизиты организации (WP 3.2.10).
+    { controller: 'sender-org-type-pecom', values: ['3'], targets: [
         'sender-identity-type-pecom', 'sender-identity-series-pecom', 'sender-identity-number-pecom',
         'sender-identity-date-pecom', 'sender-identity-first-name-pecom', 'sender-identity-last-name-pecom',
         'sender-identity-patronymic-pecom'
     ] },
-    { controller: 'sender-org-type-pecom', values: ['3'], targets: ['sender-requisites-name-pecom', 'sender-requisites-inn-pecom'] },
+    { controller: 'sender-org-type-pecom', values: ['1', '2'], targets: ['sender-requisites-name-pecom', 'sender-requisites-inn-pecom'] },
     // Байкал Сервис: юрлицо -> реквизиты организации, физлицо -> серия/номер
     // документа (см. Iframe.php:1871-1945, группы sender-org-baikal / sender-identity-baikal).
     { controller: 'sender-type-baikal', values: ['1'], targets: ['sender-org-form-baikal', 'sender-company-baikal', 'sender-inn-baikal', 'sender-kpp-baikal'] },
