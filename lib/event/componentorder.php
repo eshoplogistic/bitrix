@@ -829,21 +829,31 @@ class ComponentOrder
 
         $addressRequarOption = Option::get(Config::MODULE_ID, 'api_address_requar');
         $addressRequarIds = $addressRequarOption ? array_filter(array_map('trim', explode(',', $addressRequarOption))) : [];
+        // Поля перебираем в порядке из настройки (это приоритет): первое заполненное
+        // свойство-местоположение даёт город по коду, текстовое поле — по названию.
         $addressCityName = null;
+        $locationTypeIdsStrList = array_map('strval', $locationTypeIds);
         foreach ($addressRequarIds as $reqId) {
-            if ((string)$reqId === (string)$requestDataLocation) {
+            $value = self::getFreshOrderPropValue($reqId, $requestOrderPost, $arUserResult);
+            if ($value === null) {
                 continue;
             }
-            $value = self::getFreshOrderPropValue($reqId, $requestOrderPost, $arUserResult);
-            if ($value !== null) {
-                $addressCityName = $value;
+            if (in_array((string)$reqId, $locationTypeIdsStrList, true)) {
+                $requestDataLocation = $reqId;
                 break;
             }
+            $addressCityName = $value;
+            break;
         }
+        $cityFirst = [];
         if ($addressCityName !== null) {
             $resolved = LocationHandler::resolveCityFromText($addressCityName);
             $cityFirst = $resolved['parsedCity'] ?? [];
-        } else {
+        }
+        // Текст из поля адреса не распознан как город (например, в настройку добавлен
+        // "Индекс") — берём город из свойства-местоположения, иначе ниже $cityNotFound
+        // убирает доставку eShopLogistic из чекаута целиком.
+        if (empty($cityFirst)) {
             $locationValue = self::getFreshOrderPropValue($requestDataLocation, $requestOrderPost, $arUserResult);
             $deliveriesListTo = LocationHandler::getAvailableDeliveriesByLocation($locationValue);
             // getAvailableDeliveriesByLocation уже вернул распарсенный объект города —

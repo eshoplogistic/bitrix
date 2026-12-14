@@ -119,43 +119,50 @@ class CalculateHandler
     private static function resolveLocation(Sale\Order $order)
     {
         $props = $order->getPropertyCollection();
-        $locationCode = $props->getDeliveryLocation();
-        if ($locationCode) {
-            $locationCode = $locationCode->getValue();
-        }
-        
+        $deliveryLocation = $props->getDeliveryLocation();
+        $deliveryLocationCode = $deliveryLocation ? $deliveryLocation->getValue() : null;
+
+        $locationCode = null;
         $addressFieldCityName = null;
-        if (!$locationCode) {
-            $addressRequarOption = \Bitrix\Main\Config\Option::get(Config::MODULE_ID, 'api_address_requar');
-            if ($addressRequarOption) {
-                $addressRequarIds = array_filter(array_map('trim', explode(',', $addressRequarOption)));
-                // Перебираем в порядке из настройки (это приоритет), а не в порядке свойств заказа
-                $propsById = array();
-                foreach ($props as $prop) {
-                    if ($prop->isUtil()) continue;
-                    $arProp = $prop->getProperty();
-                    $propsById[(string)$arProp['ID']] = $prop;
-                }
-                foreach ($addressRequarIds as $reqId) {
-                    if (!isset($propsById[$reqId])) continue;
-                    $prop = $propsById[$reqId];
-                    $arProp = $prop->getProperty();
-                    $val = $prop->getValue();
-                    if ($val) {
-                        if ($arProp['TYPE'] === 'LOCATION') {
-                            $locationCode = $val;
-                        } else {
-                            $addressFieldCityName = $val;
-                            $locationCode = $val;
-                        }
-                        break;
+        $addressRequarOption = \Bitrix\Main\Config\Option::get(Config::MODULE_ID, 'api_address_requar');
+        if ($addressRequarOption) {
+            $addressRequarIds = array_filter(array_map('trim', explode(',', $addressRequarOption)));
+            // Перебираем в порядке из настройки (это приоритет), а не в порядке свойств заказа:
+            // первое заполненное свойство-местоположение даёт код, текстовое — название города.
+            $propsById = array();
+            foreach ($props as $prop) {
+                if ($prop->isUtil()) continue;
+                $arProp = $prop->getProperty();
+                $propsById[(string)$arProp['ID']] = $prop;
+            }
+            foreach ($addressRequarIds as $reqId) {
+                if (!isset($propsById[$reqId])) continue;
+                $prop = $propsById[$reqId];
+                $arProp = $prop->getProperty();
+                $val = $prop->getValue();
+                if ($val) {
+                    if ($arProp['TYPE'] === 'LOCATION') {
+                        $locationCode = $val;
+                    } else {
+                        $addressFieldCityName = $val;
                     }
+                    break;
                 }
             }
         }
 
+        // Местоположение заказа — значение по умолчанию и запасной вариант, если текст
+        // из поля адреса не распознается как город (см. resolveDestination).
         if (!$locationCode) {
+            $locationCode = $deliveryLocationCode;
+        }
+
+        if (!$locationCode && $addressFieldCityName === null) {
             $locationCode = Helpers\OrderHandler::getCodeCityByApi();
+        }
+
+        if (!$locationCode && $addressFieldCityName !== null) {
+            $locationCode = $addressFieldCityName;
         }
 
         return array($locationCode, $addressFieldCityName);
@@ -166,10 +173,13 @@ class CalculateHandler
      */
     private static function resolveDestination($locationCode, $addressFieldCityName, $service)
     {
+        $deliveriesListTo = [];
         if ($addressFieldCityName !== null) {
             $resolved = LocationHandler::resolveCityFromText($addressFieldCityName);
             $deliveriesListTo = $resolved['parsedCity'] ?? [];
-        } else {
+        }
+        // Текст не распознан как город — берём местоположение заказа, если оно есть
+        if (empty($deliveriesListTo) && $locationCode && $locationCode !== $addressFieldCityName) {
             $deliveriesListTo = LocationHandler::getAvailableDeliveriesByLocation($locationCode);
         }
         return $deliveriesListTo['services'][$service] ?? ($deliveriesListTo['fias'] ?? null);

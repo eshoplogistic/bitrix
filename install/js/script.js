@@ -32,24 +32,26 @@ BX.namespace('EShopLogistic.Delivery.sale_order_ajax');
                 if (addressRequar.value && addressRequar.value !== '0') {
                     let locationFields = document.getElementById('eslogic-location-fields');
                     let locationIds = (locationFields && locationFields.value) ? locationFields.value.split(',').map(s => s.trim()) : [];
-                    // Порядок в настройке = приоритет: берём первое заполненное поле,
-                    // если заполненных нет — первое найденное на форме
+                    // Порядок в настройке = приоритет: берём первое заполненное поле
+                    // (местоположение — по коду, текстовое — по названию города),
+                    // если заполненных нет — первое найденное текстовое поле на форме
                     let firstFound = null;
+                    let picked = false;
                     const addressRequarArr = addressRequar.value.split(',')
                     addressRequarArr.forEach((val) => {
                         val = val.trim();
-                        // LOCATION-поля пропускаем — их обслуживает Bitrix сам
-                        if (locationIds.indexOf(val) !== -1) return;
                         let el = document.querySelector('[name=ORDER_PROP_'+val+']');
-                        if (typeof(el) != 'undefined' && el != null){
-                            if (!firstFound) firstFound = el;
-                            if (!isAddressName && el.value && el.value.trim() !== '') {
-                                locationInput = el;
-                                isAddressName = true;
-                            }
+                        if (picked || typeof(el) == 'undefined' || el == null) return;
+                        let isLocation = locationIds.indexOf(val) !== -1;
+                        if (!isLocation && !firstFound) firstFound = el;
+                        if (el.value && el.value.trim() !== '') {
+                            picked = true;
+                            locationInput = el;
+                            isAddressName = !isLocation;
+                            if (isLocation) locationFieldId = val;
                         }
                     })
-                    if (!isAddressName && firstFound) {
+                    if (!picked && firstFound) {
                         locationInput = firstFound;
                         isAddressName = true;
                     }
