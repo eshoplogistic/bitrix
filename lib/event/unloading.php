@@ -17,6 +17,7 @@ use Eshoplogistic\Delivery\Helpers\ExportFileds;
 use Eshoplogistic\Delivery\Helpers\ShippingHelper;
 use Eshoplogistic\Delivery\Logger\Logger;
 use Eshoplogistic\Delivery\Agent\UnloadingHandler;
+use Eshoplogistic\Delivery\Controller\AdminDelivery;
 
 class Unloading
 {
@@ -164,6 +165,16 @@ class Unloading
             // сама логика в install/js/admin.js (unloading_lib), тут только подключение файла.
             \CUtil::InitJSCore(['unloading_lib']);
             $order = Sale\Order::load($elementId);
+            // Перерасчёт доставки менеджером (окно с виджетом, Controller\AdminDelivery) — для
+            // любой службы модуля, не только поддерживающих выгрузку, и только до выгрузки в ТК.
+            if ($order && AdminDelivery::canShowButton($order)) {
+                \CUtil::InitJSCore(['admin_delivery_lib']);
+                $items[] = array(
+                    "TEXT" => Loc::GetMessage("ESHOP_LOGISTIC_ADMIN_DELIVERY_BUTTON"),
+                    "TITLE" => Loc::GetMessage("ESHOP_LOGISTIC_ADMIN_DELIVERY_BUTTON_TITLE"),
+                    "ONCLICK" => "BX.EShopLogistic.AdminDelivery.open(" . $elementId . ");",
+                );
+            }
             $deliveryIds = $order->getDeliverySystemId();
             $shippingHelper = new ShippingHelper();
             foreach ($deliveryIds as $delivery) {

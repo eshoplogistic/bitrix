@@ -34,4 +34,5 @@ $MESS["ESHOP_LOGISTIC_UNLOADING_SYNC_DISABLED_NOT_FOUND"] = "Синхрониз�
 $MESS["ESHOP_LOGISTIC_UNLOADING_SYNC_DISABLED_CREDENTIALS"] = "Синхронизация статусов для данного заказа отключена, т.к. ТК отклонила авторизацию. Проверьте логин и пароль службы доставки в личном кабинете eShopLogistic и возобновите синхронизацию.";
 $MESS["ESHOP_LOGISTIC_UNLOADING_SYNC_RESET"] = "Сбросить данные выгрузки заказа";
 $MESS["ESHOP_LOGISTIC_UNLOADING_SYNC_RESUME"] = "Возобновить синхронизацию";
-?>
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_BUTTON"] = "Перерасчёт доставки";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_BUTTON_TITLE"] = "Выбрать другой населённый пункт, службу или пункт выдачи eShopLogistic и пересчитать стоимость доставки";

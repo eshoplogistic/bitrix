@@ -52,6 +52,13 @@ $arJsConfig = array(
         'css' => '/bitrix/css/'.$moduleId.'/unloading-dialog.css',
         'lang' => '/bitrix/modules/'.$moduleId.'/lang/'.LANGUAGE_ID.'/js/unloading-dialog.js.php',
     ),
+    // Окно перерасчёта доставки на странице заказа (Controller\AdminDelivery)
+    'admin_delivery_lib' => array(
+        'js' => '/bitrix/js/'.$moduleId.'/admin-delivery.js',
+        'css' => '/bitrix/css/'.$moduleId.'/admin-delivery.css',
+        'lang' => '/bitrix/modules/'.$moduleId.'/lang/'.LANGUAGE_ID.'/js/admin-delivery.js.php',
+        'rel' => array('ajax'),
+    ),
     'html5sortable' => array(
         'js' => '/bitrix/js/'.$moduleId.'/html5sortable.js',
     )

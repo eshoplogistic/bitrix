@@ -1154,7 +1154,7 @@ class ComponentOrder
 	 * города из настроек модуля. Пустой массив — список в настройках не задан, выбор не нужен.
 	 * @return array<int, array{fias:string, name:string}>
 	 */
-	private static function getWidgetSenderCityOptions()
+	public static function getWidgetSenderCityOptions()
 	{
 		$cities = SenderCities::getList();
 		if (!$cities) {
