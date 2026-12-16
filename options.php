@@ -829,12 +829,15 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                 "",
                 array("text")
             );
-            $transportOptions[] = array(
-                "combine-places-weight-$svcCode",
-                Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_COMBINE_PLACES_WEIGHT"),
-                "",
-                array("text")
-            );
+            // Вес итогового места передаётся только Магниту (WP 3.2.15).
+            if ($svcCode === 'magnit') {
+                $transportOptions[] = array(
+                    "combine-places-weight-$svcCode",
+                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_COMBINE_PLACES_WEIGHT"),
+                    "",
+                    array("text")
+                );
+            }
         }
 
         // Кнопка добавления доп.полей — всегда последней строкой блока службы

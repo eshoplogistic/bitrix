@@ -110,29 +110,57 @@ class ExportFileds {
 
     public static function dellineReceiverForms(): array
     {
-        $forms = [0 => Loc::getMessage('ESHOP_LOGISTIC_HELPERS_SELECT_NONE')];
-        $fallback = [];
-        $cache = Cache::createInstance();
-        if ($cache->initCache(3600, 'delline-receiver-forms', '/eshoplogistic')) {
-            return $forms + $cache->getVars() + $fallback;
+        return [0 => Loc::getMessage('ESHOP_LOGISTIC_HELPERS_SELECT_NONE')] + self::receiverOpfForms('delline');
+    }
+
+    /** ОПФ получателя Байкал Сервиса — из справочника API (services.baikal — код ОПФ у ТК),
+     * как в WP 3.2.15 и МС; при сбое API — статичный список из lang-файла.
+     * @return array
+     */
+    public static function baikalReceiverForms(): array
+    {
+        $forms = self::receiverOpfForms('baikal');
+        if (!$forms) {
+            $forms = (array)Loc::getMessage('ESHOP_LOGISTIC_HELPERS_TYPE_BAIKAL_1');
         }
-        if ($cache->startDataCache()) {
-            $response = (new Client('service/opf'))->request('POST', []);
-            $catalog = $response['data'] ?? null;
-            if (!is_array($catalog)) {
-                $cache->abortDataCache();
-                return $forms + $fallback;
+        return array('' => Loc::getMessage('ESHOP_LOGISTIC_HELPERS_SELECT_NONE')) + $forms;
+    }
+
+    /** Справочник ОПФ (service/opf), отфильтрованный по службе доставки. Ключ — для
+     * Деловых линий ID записи справочника, для остальных — код ОПФ у ТК (services.{service}).
+     * @param string $service
+     * @return array
+     */
+    private static function receiverOpfForms(string $service): array
+    {
+        $cache = Cache::createInstance();
+        if ($cache->initCache(3600, 'receiver-opf-' . $service, '/eshoplogistic')) {
+            return (array)$cache->getVars();
+        }
+        if (!$cache->startDataCache()) {
+            return [];
+        }
+        $response = (new Client('service/opf'))->request('POST', []);
+        $catalog = $response['data'] ?? null;
+        if (!is_array($catalog)) {
+            $cache->abortDataCache();
+            return [];
+        }
+        $supported = [];
+        foreach ($catalog as $id => $entry) {
+            if (empty($entry['services'][$service]) || !isset($entry['name'])) {
+                continue;
             }
-            $supported = [];
-            foreach ($catalog as $id => $entry) {
-                if (ctype_digit((string)$id) && !empty($entry['services']['delline']) && isset($entry['name'])) {
+            if ($service === 'delline') {
+                if (ctype_digit((string)$id)) {
                     $supported[$id] = $entry['name'];
                 }
+            } else {
+                $supported[(string)$entry['services'][$service]] = $entry['name'];
             }
-            $cache->endDataCache($supported);
-            $forms += $supported;
         }
-        return $forms + $fallback;
+        $cache->endDataCache($supported);
+        return $supported;
     }
 
     private static function tariffFields(string $carrier, array $shippingMethods, string $deliveryType): array
@@ -628,9 +656,9 @@ class ExportFileds {
                     'company||text||' . Loc::GetMessage("ADDFIELDS_COMPANY_BAIKAL")  => Option::get(Config::MODULE_ID, 'sender-company-baikal'),
                 ),
                 'sender[identity]' => array(
-                    // Тот же список ОПФ, что и у получателя (ESHOP_LOGISTIC_HELPERS_TYPE_BAIKAL_1) —
-                    // по той же причине переведено из text в select.
-                    'type||select||' . Loc::GetMessage("ADDFIELDS_TYPE_BAIKAL_SENDER") => self::moveToFront(Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_TYPE_BAIKAL_1"), Option::get(Config::MODULE_ID, 'sender-org-form-baikal')),
+                    // Полный список ОПФ отправителя, как в МС/WP (с ОАО, ЗАО, ПАО) —
+                    // select, а не text, по той же причине.
+                    'type||select||' . Loc::GetMessage("ADDFIELDS_TYPE_BAIKAL_SENDER") => self::moveToFront(Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_SENDER_TYPE_BAIKAL"), Option::get(Config::MODULE_ID, 'sender-org-form-baikal')),
                     'series||text' => Option::get(Config::MODULE_ID, 'sender-identity-series-baikal'),
                     'number||text' => Option::get(Config::MODULE_ID, 'sender-identity-number-baikal'),
                 ),
@@ -642,7 +670,7 @@ class ExportFileds {
                     'receiver||hr' => ''
                 ),
                 'receiver[identity]' => array(
-                    'type||select||' . Loc::GetMessage("ADDFIELDS_TYPE_BAIKAL") => array('' => Loc::getMessage('ESHOP_LOGISTIC_HELPERS_SELECT_NONE')) + Loc::GetMessage('ESHOP_LOGISTIC_HELPERS_TYPE_BAIKAL_1'),
+                    'type||select||' . Loc::GetMessage("ADDFIELDS_TYPE_BAIKAL") => self::baikalReceiverForms(),
                     'passport_series||text||' . Loc::GetMessage("ADDFIELDS_PASSPORT_SERIES_BAIKAL") => '',
                     'passport_number||text||' . Loc::GetMessage("ADDFIELDS_PASSPORT_NUMBER_BAIKAL") => '',
                 ),
@@ -714,8 +742,11 @@ class ExportFileds {
             $result['order[combine_places]'] = [
                 'apply||checkbox' => self::isChecked('combine-places-apply-' . $name) ? 'checked' : '',
                 'dimensions||text' => Option::get(Config::MODULE_ID, 'combine-places-dimensions-' . $name),
-                'weight||text' => Option::get(Config::MODULE_ID, 'combine-places-weight-' . $name),
             ];
+            // Вес итогового места API принимает только у Магнита (WP 3.2.09/3.2.15).
+            if ($name === 'magnit') {
+                $result['order[combine_places]']['weight||text'] = Option::get(Config::MODULE_ID, 'combine-places-weight-magnit');
+            }
         }
         if (Config::isCarrierFeatureEnabled('take_payment', $name)) {
             $result['delivery'] = ($result['delivery'] ?? []) + self::takePaymentFields($name);

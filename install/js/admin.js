@@ -28,22 +28,12 @@ var ESL_UNLOADING_VISIBILITY_RULES = [
     // к carrier. disable — скрытое поле не отправляется с формой.
     { controller: 'receiver[identity][type]', values: ['3'], targets: ['receiver[last_name]', 'delivery[simplified_issuance]'], carrier: 'pecom', disable: true },
     { controller: 'receiver[identity][type]', values: ['1', '2'], targets: ['receiver[company]', 'receiver[requisites][inn]'], carrier: 'pecom', disable: true },
-    // Байкал Сервис: тот же контроллер "receiver[identity][type]", но значения — код
-    // организационно-правовой формы получателя (1=физ.лицо, 5=ООО, 9=ИП, 12=АО, см.
-    // ESHOP_LOGISTIC_HELPERS_TYPE_BAIKAL_1): паспорт нужен только физлицу, ИНН — только
-    // организациям/ИП; пока тип не выбран, реквизиты не показываются (WP 3.2.07).
-    { controller: 'receiver[identity][type]', values: ['1'], targets: ['receiver[identity][passport_series]', 'receiver[identity][passport_number]'], carrier: 'baikal', disable: true },
-    { controller: 'receiver[identity][type]', values: ['5', '9', '12'], targets: ['receiver[requisites][inn]'], carrier: 'baikal', disable: true },
-    // КПП — только организациям, у ИП (9) его нет (WP 3.2.11).
-    { controller: 'receiver[identity][type]', values: ['5', '12'], targets: ['receiver[requisites][kpp]'], carrier: 'baikal', disable: true },
-    // Байкал Сервис: то же самое для отправителя — "sender[legal]" (1=юрлицо,
-    // 2=физлицо, см. ESHOP_LOGISTIC_HELPERS_LEGAL_TYPE_BAIKAL) определяет, нужна ли
-    // организационно-правовая форма + реквизиты организации (юрлицо), или серия/номер
-    // документа (физлицо). Портировано из ExportFileds.php МойСклад так же, как и
-    // получательский блок выше — оба поля были переведены из text в select в этом же
-    // разделе, но правила видимости для них тогда не завели.
-    { controller: 'sender[legal]', values: ['1'], targets: ['sender[identity][type]', 'sender[requisites][inn]', 'sender[requisites][kpp]'], carrier: 'baikal' },
-    { controller: 'sender[legal]', values: ['2'], targets: ['sender[identity][series]', 'sender[identity][number]'], carrier: 'baikal' },
+    // Байкал Сервис, получатель — см. eslUnloadingApplyBaikalReceiver(): коды ОПФ приходят
+    // из справочника API, поэтому фиксированный список values здесь не подходит.
+    // disable — скрытые поля не уходят в запрос (как в МС и WP 3.2.15: физлицу не нужны
+    // ОПФ/наименование/реквизиты, юрлицу — серия и номер документа).
+    { controller: 'sender[legal]', values: ['1'], targets: ['sender[company]', 'sender[identity][type]', 'sender[requisites][inn]', 'sender[requisites][kpp]'], carrier: 'baikal', disable: true },
+    { controller: 'sender[legal]', values: ['2'], targets: ['sender[identity][series]', 'sender[identity][number]'], carrier: 'baikal', disable: true },
     // "Взять за доставку" (сумма к получению) имеет смысл только если включена
     // "Взять оплату с получателя за доставку" — оба поля рендерятся в группе "delivery"
     // с одинаковыми именами у всех ТК, использующих этот блок (см. exportfileds.php).
@@ -98,6 +88,19 @@ function eslUnloadingApplyPecomDocuments() {
     });
 }
 
+// Байкал Сервис: физлицо (код 1) указывает паспорт, организация/ИП — ИНН, КПП — все,
+// кроме ИП (9); пока тип не выбран, реквизиты не показываются (WP 3.2.15, МС).
+function eslUnloadingApplyBaikalReceiver() {
+    var type = document.getElementsByName('receiver[identity][type]')[0];
+    var value = type ? type.value : '';
+    var individual = value === '1';
+    var org = value !== '' && value !== '1';
+    eslUnloadingToggleField('receiver[identity][passport_series]', individual, true);
+    eslUnloadingToggleField('receiver[identity][passport_number]', individual, true);
+    eslUnloadingToggleField('receiver[requisites][inn]', org, true);
+    eslUnloadingToggleField('receiver[requisites][kpp]', org && value !== '9', true);
+}
+
 function eslUnloadingApplyVisibilityRules() {
     var currentCarrier = eslUnloadingCurrentCarrier();
     ESL_UNLOADING_VISIBILITY_RULES.forEach(function (rule) {
@@ -116,6 +119,9 @@ function eslUnloadingApplyVisibilityRules() {
     if (currentCarrier === 'pecom') {
         eslUnloadingApplyPecomDocuments();
     }
+    if (currentCarrier === 'baikal') {
+        eslUnloadingApplyBaikalReceiver();
+    }
     var takePayment = document.getElementsByName('delivery[take_payment]')[0];
     var customCost = document.getElementsByName('delivery[delivery-custom-cost]')[0];
     var payment = document.getElementsByName('payment_type')[0];
@@ -127,7 +133,7 @@ function eslUnloadingApplyVisibilityRules() {
 
 function eslUnloadingWireVisibilityRules() {
     var controllers = ESL_UNLOADING_VISIBILITY_RULES.map(function (rule) { return rule.controller; });
-    controllers.push('delivery[take_payment]', 'delivery[simplified_issuance]');
+    controllers.push('delivery[take_payment]', 'delivery[simplified_issuance]', 'receiver[identity][type]');
     new Set(controllers).forEach(function (name) {
         var controller = document.getElementsByName(name)[0];
         if (controller) {

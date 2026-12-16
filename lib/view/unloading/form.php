@@ -293,6 +293,17 @@ if ($typeMethod['name'] === 'pecom') {
     }
 }
 
+// Почта России: индекс адреса доставки по умолчанию — из индекса заказа (как в WP 3.2.15).
+if ($typeMethod['name'] === 'postrf' && isset($fieldDelivery['delivery[location_to][address]'])) {
+    $zipProperty = $propertyCollection->getDeliveryLocationZip();
+    $zip = $zipProperty ? trim((string)$zipProperty->getValue()) : '';
+    foreach ($fieldDelivery['delivery[location_to][address]'] as $key => $value) {
+        if (strpos($key, 'index||') === 0 && $value === '') {
+            $fieldDelivery['delivery[location_to][address]'][$key] = $zip;
+        }
+    }
+}
+
 $additionalFieldsRu = GetMessage("ADDITIONAL_FIELDS");
 
 $siteClass = new Site();

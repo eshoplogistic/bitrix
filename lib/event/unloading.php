@@ -374,13 +374,15 @@ class Unloading
                 ))]];
             }
 
-            if (!isset($this->pollAfterCreate[$deliveryId]) || !isset($shippingMethods['answer']['order']['id'])) {
+            if (!isset($shippingMethods['answer']['order']['id'])) {
                 $this->applyAfterExportStatus($orderId);
                 return $result;
             }
 
             $trackOrderId = $shippingMethods['answer']['order']['id'];
-            $poll = $this->pollAfterCreate[$deliveryId];
+            // Остальные ТК — один best-effort get через 3 с (как в WP 3.2.15 и МС): номер и
+            // трек у части служб (почта, Деловые линии и др.) появляются не сразу при создании.
+            $poll = $this->pollAfterCreate[$deliveryId] ?? array('attempts' => 1, 'firstDelay' => 3, 'retryDelay' => 3);
             if ($deliveryId === 'pecom') {
                 // Флаг ставим до опроса: таймаут PHP во время ожидания не должен оставить
                 // заказ "выгруженным" без признака, что подтверждение ТК ещё не получено.
@@ -709,9 +711,24 @@ class Unloading
             $vatRate = Option::get(Config::MODULE_ID, 'cost-custom-delivery-' . $deliveryId, $vatRate);
             $cost = $customCost;
         }
-        unset($data['delivery']['delivery-custom-cost']);
-        if (!$takePayment) {
-            unset($data['delivery']['take_payment']);
+        unset($data['delivery']['delivery-custom-cost'], $data['delivery']['take_payment']);
+        // delivery.take_payment — флаг API "оплата с получателя за доставку" (без него, например,
+        // 5Post регистрирует предоплаченный заказ с нулевой суммой). Формат как в WP 3.2.15:
+        // 5Post/Яндекс/DPD — строка "1" только при включённом флаге, остальные — bool всегда.
+        if (Config::isCarrierFeatureEnabled('take_payment', $deliveryId)) {
+            if (in_array($deliveryId, array('fivepost', 'yandex', 'dpd'), true)) {
+                if ($takePayment) {
+                    $data['delivery']['take_payment'] = '1';
+                }
+            } else {
+                $data['delivery']['take_payment'] = $takePayment;
+            }
+        }
+
+        // 5Post работает только с забором груза, код склада отправителя (поле формы
+        // platform_id, настройка platform_id-fivepost) уходит в location_from.terminal (WP 3.2.15).
+        if ($deliveryId === 'fivepost') {
+            $data['pick_up'] = '1';
         }
 
         // Деловые линии: имя/телефон отправителя на форме — это контактное лицо
@@ -769,6 +786,10 @@ class Unloading
             $defaultFields['delivery']['location_from']['terminal'] = $data['sender-terminal'];//Идентификатор пункта приёма груза Обязательно, если delivery.location_from.pick_up === false
 
         }
+        if ($deliveryId === 'fivepost') {
+            $defaultFields['delivery']['location_from']['terminal'] = (string)($data['platform_id'] ?? Option::get(Config::MODULE_ID, 'platform_id-fivepost'));
+            unset($data['platform_id']);
+        }
 
         $defaultFields['delivery']['location_to'] = array(
             'address' => array(
@@ -795,7 +816,10 @@ class Unloading
             // Если в настройках ТК включена «нулевая объявленная стоимость по умолчанию»,
             // передаём declared_price = 0 по каждому месту (иначе объявленная стоимость ТК
             // берёт из price места, что не всегда нужно для деклараций малой ценности).
-            $priceNull = Config::isCarrierFeatureEnabled('type_price_null', $deliveryId)
+            // Яндекс.Доставка не допускает нулевую объявленную стоимость (WP 3.2.15) — даже
+            // если настройка сохранена раньше.
+            $priceNull = $deliveryId !== 'yandex'
+                && Config::isCarrierFeatureEnabled('type_price_null', $deliveryId)
                 && Option::get(Config::MODULE_ID, 'type-price-null-' . $deliveryId) == 'Y';
             // Ставка НДС по месту по умолчанию — та же настройка ТК, что и для delivery.vat_rate.
             $defaultPlaceVatRate = Option::get(Config::MODULE_ID, 'cost-custom-delivery-' . $deliveryId, -1);
@@ -818,7 +842,7 @@ class Unloading
                     'count' => $item['quantity'],
                     'price' => $item['price'], // цена за единицу товара (не итог по позиции)
                     'weight' => $item['weight'], //Вес, в кг.
-                    'dimensions' => $item['width'] . '*' . $item['length'] . '*' . $item['height'], //Габариты. Формат: строка вида «Д*Ш*В», в сантиметрах. Например: 15*25*10
+                    'dimensions' => $item['length'] . '*' . $item['width'] . '*' . $item['height'], //Габариты. Формат: строка вида «Д*Ш*В», в сантиметрах. Например: 15*25*10
                     'vat_rate' => $item['vat'] ?? $defaultPlaceVatRate, //Значение ставки НДС Возможные варианты:0, 10, 20, -1 (без НДС)
                 );
 
@@ -900,7 +924,7 @@ class Unloading
         $combine = $data['order']['combine_places'] ?? [];
         if (Config::isCarrierFeatureEnabled('combine_places', $deliveryId) && !empty($combine['apply'])) {
             $defaultFields['order']['combine_places'] = ['apply' => true];
-            foreach (['dimensions', 'weight'] as $field) {
+            foreach ($deliveryId === 'magnit' ? ['dimensions', 'weight'] : ['dimensions'] as $field) {
                 if (isset($combine[$field]) && $combine[$field] !== '') {
                     $defaultFields['order']['combine_places'][$field] = $combine[$field];
                 }
@@ -1049,8 +1073,16 @@ class Unloading
         if ((string)($fields['sender']['email'] ?? '') === '') {
             $fields['sender']['email'] = (string)(Option::get(Config::MODULE_ID, 'sender-email-baikal') ?: Option::get(Config::MODULE_ID, 'sender-email'));
         }
-        if ((string)($fields['sender']['legal'] ?? '') === '2') {
-            unset($fields['sender']['company']);
+        $senderLegal = (string)($fields['sender']['legal'] ?? '');
+        if ($senderLegal === '2') {
+            // Физлицо: ОПФ и реквизиты организации не передаются (как в МС).
+            unset($fields['sender']['company'], $fields['sender']['identity']['type'], $fields['sender']['requisites']);
+        } elseif ($senderLegal === '1') {
+            // Юрлицо: документ физлица не передаётся.
+            unset($fields['sender']['identity']['series'], $fields['sender']['identity']['number']);
+        }
+        if (isset($fields['sender']['identity']) && !$fields['sender']['identity']) {
+            unset($fields['sender']['identity']);
         }
 
         $receiverType = (string)($fields['receiver']['identity']['type'] ?? '');

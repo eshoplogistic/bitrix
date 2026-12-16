@@ -83,6 +83,16 @@ $MESS["ESHOP_LOGISTIC_HELPERS_LEGAL_TYPE_BAIKAL"] = array(
     2   => 'Физическое лицо',
 );
 
+$MESS["ESHOP_LOGISTIC_HELPERS_SENDER_TYPE_BAIKAL"] = array(
+    1   => 'Физическое лицо',
+    5   => 'ООО',
+    6   => 'ОАО',
+    7   => 'ЗАО',
+    8   => 'ПАО',
+    9   => 'ИП',
+    12  => 'АО',
+);
+
 $MESS["ESHOP_LOGISTIC_HELPERS_TYPE_BAIKAL_1"] = array(
     1   => 'Физическое лицо',
     5   => 'ООО',
