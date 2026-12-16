@@ -26,6 +26,8 @@ class Unloading
     private $shippingMethods = [];
     /** Текст ошибки последнего saveShippingMethodsAnswer(), null — сохранено успешно */
     private $lastSaveError = null;
+    /** Причина, по которой defaultFieldApiCreate() не собрал запрос (текст для менеджера). */
+    private $lastBuildError = null;
 
     public $defaultFields = array(
         'key' => '', //Ключ доступа
@@ -332,7 +334,21 @@ class Unloading
 
         try {
 
+        // Заказ уже выгружен (в свойстве есть номер заказа у ТК) — второй create создал бы
+        // у ТК дубль. Кнопка "Выгрузить заказ" для такого заказа скрыта, но форму можно
+        // отправить повторно (вторая вкладка, кнопка "Назад", повтор POST). Перевыгрузка —
+        // только после удаления у ТК или сброса данных выгрузки.
+        $unloadedId = $orderId > 0 ? $this->getUnloadedCarrierOrderId($orderId) : '';
+        if ($unloadedId !== '') {
+            return ['errors' => ['request' => Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_ALREADY_UNLOADED', array('#ID#' => $unloadedId))]];
+        }
+
         $defaultParamsCreate = $this->defaultFieldApiCreate($data);
+        if ($defaultParamsCreate === false) {
+            // Запрос не собран (нет службы, ключа API, неверные габариты и т.п.) — в API
+            // не обращаемся: раньше false уходил в sendExport() и запрос шёл с одним ключом.
+            return ['errors' => ['request' => $this->lastBuildError ?: Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_BUILD_FAILED')]];
+        }
 
         $export = new Export();
         $result = $export->sendExport($defaultParamsCreate);
@@ -395,27 +411,29 @@ class Unloading
             $hasNumber = isset($resultGet['data']['state']['number']);
 
             if ($deliveryId === 'sdek') {
-                // Поведение sdek оставлено как было: при отсутствии номера/ошибке возвращаем
-                // именно ответ get-запроса с ошибкой, ответ create() в свойстве уже сохранён.
-                if ($hasError || !$hasNumber) {
-                    if ($hasError) {
-                        // СДЭК принимает create() сразу ("accepted"), а валидирует заказ
-                        // асинхронно: ошибка в get-ответе (например "выбранный тариф
-                        // недоступен", http 422) означает, что ТК заказ отклонила и в ЛК его
-                        // нет. Сохранённый выше ответ create() откатываем — иначе меню заказа
-                        // считает его выгруженным и не даёт выгрузить заново после исправления.
-                        $this->saveShippingMethodsAnswer($orderId, null);
-                    }
+                if ($hasError) {
+                    // СДЭК принимает create() сразу ("accepted"), а валидирует заказ
+                    // асинхронно: ошибка в get-ответе (например "выбранный тариф
+                    // недоступен", http 422) означает, что ТК заказ отклонила и в ЛК его
+                    // нет. Сохранённый выше ответ create() откатываем — иначе меню заказа
+                    // считает его выгруженным и не даёт выгрузить заново после исправления.
+                    $this->saveShippingMethodsAnswer($orderId, null);
                     if (!empty($resultGet['data']['state']['errors'])) {
                         $resultGet['errors'] = $resultGet['data']['state']['errors'];
-                    } elseif (!isset($resultGet['errors'])) {
-                        // Пустой массив здесь означал бы "isset(errors) == true, но без текста" —
-                        // вызывающий код (и UI) отличает наличие ошибки только по isset(), поэтому
-                        // без реального сообщения ошибка есть, а показать нечего (и http_status_message
-                        // от get-запроса в этом случае — "OK", т.к. HTTP-статус запроса не про это).
-                        $resultGet['errors'] = ['request' => Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_TRACK_NOT_CONFIRMED')];
                     }
                     return $resultGet;
+                }
+
+                if (!$hasNumber) {
+                    // Как в МС (UnloadingOrder::unloadingInit): заказ у СДЭК создан, номер
+                    // просто ещё не присвоен — это успешная выгрузка, а не ошибка. Раньше
+                    // менеджер видел ошибку при уже выгруженном заказе и мог выгрузить его
+                    // повторно. Номер подтянет "Проверить статус" или агент UnloadingHandler.
+                    if (self::isExportConfirmed($resultGet['data'] ?? null)) {
+                        $this->saveShippingMethodsAnswer($orderId, $resultGet['data']);
+                    }
+                    $this->applyAfterExportStatus($orderId);
+                    return $result;
                 }
 
                 // Ответ create() содержит только внутренний uuid, номер СДЭК (по которому
@@ -630,6 +648,49 @@ class Unloading
      * @param mixed $data
      * @return bool
      */
+    /** Номер заказа у ТК, если заказ уже выгружен (answer.order.id в свойстве), иначе ''.
+     * @param int $orderId
+     * @return string
+     */
+    private function getUnloadedCarrierOrderId($orderId)
+    {
+        $order = Sale\Order::load($orderId);
+        if (!$order) {
+            return '';
+        }
+        foreach ($order->getPropertyCollection() as $propertyItem) {
+            if ($propertyItem->getField("CODE") == 'ESHOPLOGISTIC_SHIPPING_METHODS' && $propertyItem->getValue()) {
+                $shippingMethods = json_decode($propertyItem->getValue(), true);
+                $answer = is_array($shippingMethods) ? ($shippingMethods['answer'] ?? null) : null;
+                if (is_array($answer) && isset($answer['order']['id']) && (string)$answer['order']['id'] !== '') {
+                    return (string)($answer['state']['number'] ?? $answer['order']['id']);
+                }
+            }
+        }
+        return '';
+    }
+
+    /** Габариты места «Д*Ш*В» (см): три положительных числа через *, x или х, дробная часть
+     * через точку или запятую. Возвращает нормализованную строку «Д*Ш*В» или null.
+     * @param string $value
+     * @return string|null
+     */
+    public static function normalizePlaceDimensions($value)
+    {
+        $parts = preg_split('/\s*[*xхXХ×]\s*/u', trim((string)$value));
+        if (!is_array($parts) || count($parts) !== 3) {
+            return null;
+        }
+        foreach ($parts as &$part) {
+            $part = str_replace(',', '.', $part);
+            if (!preg_match('/^\d+(\.\d+)?$/', $part) || (float)$part <= 0) {
+                return null;
+            }
+        }
+        unset($part);
+        return implode('*', $parts);
+    }
+
     public static function isExportConfirmed($data)
     {
         // Ошибки могут прийти и в data.errors (например, у DPD) — такой ответ не подтверждение.
@@ -689,13 +750,19 @@ class Unloading
 
     private function defaultFieldApiCreate($data)
     {
-        if (empty($data['delivery_id']))
+        $this->lastBuildError = null;
+
+        if (empty($data['delivery_id'])) {
+            $this->lastBuildError = Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_NO_SERVICE');
             return false;
+        }
 
         $apiKey = Option::get(Config::MODULE_ID, 'api_key');
 
-        if (empty($apiKey))
+        if (empty($apiKey)) {
+            $this->lastBuildError = Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_NO_API_KEY');
             return false;
+        }
 
         $deliveryId = $data['delivery_id'];
         if (isset($data['fulfillment']))
@@ -825,24 +892,24 @@ class Unloading
             $defaultPlaceVatRate = Option::get(Config::MODULE_ID, 'cost-custom-delivery-' . $deliveryId, -1);
 
             foreach ($data['products'] as $item) {
-                if (empty($item['product_id']))
+                if (!is_array($item))
                     continue;
 
-                // ID товара обычно есть всегда (это product_id корзины), но на случай пустого
-                // значения (например, ручная строка в таблице мест) подставляем заглушку —
-                // пустой article роняет запрос на стороне ТК.
-                $article = trim((string)$item['product_id']);
+                // Строка, добавленная кнопкой "Добавить место", приходит без ID товара — её
+                // не пропускаем (раньше такое место молча выпадало из запроса), а подставляем
+                // заглушку, как в МС/WP: пустой article роняет запрос на стороне ТК.
+                $article = trim((string)($item['product_id'] ?? ''));
                 if ($article === '') {
                     $article = uniqid('esl_');
                 }
 
                 $place = array(
                     'article' => $article,
-                    'name' => $item['name'],
-                    'count' => $item['quantity'],
-                    'price' => $item['price'], // цена за единицу товара (не итог по позиции)
-                    'weight' => $item['weight'], //Вес, в кг.
-                    'dimensions' => $item['length'] . '*' . $item['width'] . '*' . $item['height'], //Габариты. Формат: строка вида «Д*Ш*В», в сантиметрах. Например: 15*25*10
+                    'name' => $item['name'] ?? '',
+                    'count' => $item['quantity'] ?? 1,
+                    'price' => $item['price'] ?? 0, // цена за единицу товара (не итог по позиции)
+                    'weight' => $item['weight'] ?? 0, //Вес, в кг.
+                    'dimensions' => ($item['length'] ?? 0) . '*' . ($item['width'] ?? 0) . '*' . ($item['height'] ?? 0), //Габариты. Формат: строка вида «Д*Ш*В», в сантиметрах. Например: 15*25*10
                     'vat_rate' => $item['vat'] ?? $defaultPlaceVatRate, //Значение ставки НДС Возможные варианты:0, 10, 20, -1 (без НДС)
                 );
 
@@ -925,8 +992,16 @@ class Unloading
         if (Config::isCarrierFeatureEnabled('combine_places', $deliveryId) && !empty($combine['apply'])) {
             $defaultFields['order']['combine_places'] = ['apply' => true];
             foreach ($deliveryId === 'magnit' ? ['dimensions', 'weight'] : ['dimensions'] as $field) {
-                if (isset($combine[$field]) && $combine[$field] !== '') {
-                    $defaultFields['order']['combine_places'][$field] = $combine[$field];
+                if (isset($combine[$field]) && trim((string)$combine[$field]) !== '') {
+                    $value = trim((string)$combine[$field]);
+                    if ($field === 'dimensions') {
+                        $value = self::normalizePlaceDimensions($value);
+                        if ($value === null) {
+                            $this->lastBuildError = Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_COMBINE_DIMENSIONS_INVALID', array('#VALUE#' => $combine[$field]));
+                            return false;
+                        }
+                    }
+                    $defaultFields['order']['combine_places'][$field] = $value;
                 }
             }
         } else {
@@ -1252,7 +1327,17 @@ class Unloading
         $cleared = false;
         foreach ($propertyCollection as $propertyItem) {
             if ($propertyItem->getField("CODE") == 'ESHOPLOGISTIC_SHIPPING_METHODS') {
-                $propertyItem->setValue('');
+                // Сбрасываем только результат выгрузки (как МС clearUnloading и WP
+                // clearShippingAnswer): расчёт доставки (тариф, регион, ФИАС отправителя и
+                // т.п.) в этом же свойстве нужен для повторной выгрузки и остаётся.
+                $value = (string)$propertyItem->getValue();
+                $shippingMethods = $value !== '' ? json_decode($value, true) : array();
+                if (is_array($shippingMethods)) {
+                    unset($shippingMethods['answer'], $shippingMethods['tracking'], $shippingMethods['pending_confirmation']);
+                    $propertyItem->setValue($shippingMethods ? json_encode($shippingMethods, JSON_UNESCAPED_UNICODE) : '');
+                } else {
+                    $propertyItem->setValue('');
+                }
                 $cleared = true;
             }
         }
