@@ -455,7 +455,8 @@ echo (int)$ID ?>"
         <td><?= GetMessage('CARRIER_ORDER_ID') ?></td>
         <td><input type="text" name="sender-custom-order-id" value="<?= htmlspecialcharsbx((string)$order->getField('ACCOUNT_NUMBER')) ?>"></td>
     </tr>
-    <?php if ($typeMethod['name'] !== 'dpd'): ?>
+    <?php // DPD — e-mail в своих полях ТК; Почта России — без e-mail получателя (как в МойСклад). ?>
+    <?php if ($typeMethod['name'] !== 'dpd' && $typeMethod['name'] !== 'postrf'): ?>
     <tr>
         <td><?= GetMessage('RECEIVER_EMAIL') ?></td>
         <td><input type="email" name="receiver-email" value="<?= htmlspecialcharsbx((string)($propertyCodeValue['EMAIL'] ?? '')) ?>"></td>
@@ -640,15 +641,17 @@ echo (int)$ID ?>"
     <?php
     // Деловые линии: имя и телефон отправителя — контактное лицо контрагента
     // (поля sender[counteragent][contact|phone] ниже), отдельные поля не нужны.
-    if ($typeMethod['name'] !== 'delline'): ?>
-    <tr>
+    if ($typeMethod['name'] !== 'delline'):
+        // Яндекс: имя и телефон отправителя скрыты, но отправляются из настроек (как в МойСклад).
+        $senderContactRowAttr = $typeMethod['name'] === 'yandex' ? ' style="display:none"' : ''; ?>
+    <tr<?= $senderContactRowAttr ?>>
         <td><span class="required">*</span><?php
             echo GetMessage("SENDER_NAME") ?></td>
         <td><input type="text" name="sender-name"
                    value="<?php
                    echo htmlspecialcharsbx(Option::get(Config::MODULE_ID, 'sender-name')) ?>"></td>
     </tr>
-    <tr>
+    <tr<?= $senderContactRowAttr ?>>
         <td><span class="required">*</span><?php
             echo GetMessage("SENDER_PHONE") ?></td>
         <td><input type="text" name="sender-phone"
