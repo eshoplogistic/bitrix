@@ -192,11 +192,6 @@ function eslUnloadingPrepareRow(row) {
     while (cell.firstChild) {
         label.appendChild(cell.firstChild);
     }
-    // Звёздочку обязательного поля — после подписи, а не перед ней.
-    var required = label.querySelector('.required');
-    if (required) {
-        label.appendChild(required);
-    }
     cell.appendChild(label);
     if (input) {
         input.id = input.id || 'esl-unl-' + input.name.replace(/[^\w-]+/g, '-');
@@ -585,9 +580,7 @@ function eslUnlFieldLabel(el) {
     if (!label) {
         return el.name;
     }
-    var clone = label.cloneNode(true);
-    clone.querySelectorAll('.required').forEach(function (r) { r.remove(); });
-    return clone.textContent.trim();
+    return label.textContent.trim();
 }
 
 function eslUnlClearError(el) {

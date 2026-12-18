@@ -466,41 +466,41 @@ echo (int)$ID ?>"
         </td>
     </tr>
     <tr>
-        <td><span class="required">*</span><?php
+        <td><?php
             echo GetMessage("TERMINAL_CODE") ?></td>
         <td><input type="text" name="terminal-code" value="<?= htmlspecialcharsbx((string)($addressShipping['terminal_code'] ?? '')) ?>"></td>
     </tr>
     <tr class="esl-unl-field--wide">
-        <td><span class="required">*</span><?php
+        <td><?php
             echo GetMessage("TERMINAL_ADDRESS") ?></td>
         <td><input type="text" name="terminal-address" value="<?= htmlspecialcharsbx((string)($addressShipping['terminal_address'] ?? '')) ?>"></td>
     </tr>
 
     <?php echo eslCardHeading(GetMessage('CARD_RECEIVER_ADDRESS')); ?>
     <tr>
-        <td><span class="required">*</span><?php
+        <td><?php
             echo GetMessage("RECEIVER_REGION") ?></td>
         <td><input type="text" name="receiver-region"
                    value="<?= htmlspecialcharsbx($regionTo) ?>">
         </td>
     </tr>
     <tr>
-        <td><span class="required">*</span><?php
+        <td><?php
             echo GetMessage("RECEIVER_CITY") ?></td>
         <td><input type="text" name="receiver-city" value="<?= htmlspecialcharsbx((string)($propertyCodeValue['CITY'] ?? '')) ?>"></td>
     </tr>
     <tr>
-        <td><span class="required">*</span><?php
+        <td><?php
             echo GetMessage("RECEIVER_STREET") ?></td>
         <td><input type="text" name="receiver-street" value="<?= htmlspecialcharsbx((string)($parsedAddress['street'] !== '' ? $parsedAddress['street'] : ($propertyCodeValue['ADDRESS'] ?? ''))) ?>"></td>
     </tr>
     <tr>
-        <td><span class="required">*</span><?php
+        <td><?php
             echo GetMessage("RECEIVER_HOUSE") ?></td>
         <td><input type="text" name="receiver-house" value="<?= htmlspecialcharsbx((string)$parsedAddress['building']) ?>"></td>
     </tr>
     <tr>
-        <td><span class="required">*</span><?php
+        <td><?php
             echo GetMessage("RECEIVER_ROOM") ?></td>
         <td><input type="text" name="receiver-room" value="<?= htmlspecialcharsbx((string)$parsedAddress['room']) ?>"></td>
     </tr>
@@ -520,12 +520,12 @@ echo (int)$ID ?>"
 
     <?php echo eslCardHeading(GetMessage('CARD_RECEIVER')); ?>
     <tr>
-        <td><span class="required">*</span><?php
+        <td><?php
             echo GetMessage("RECEIVER_NAME") ?></td>
         <td><input type="text" name="receiver-name" value="<?= htmlspecialcharsbx((string)($propertyCodeValue['FIO'] ?? '')) ?>"></td>
     </tr>
     <tr>
-        <td><span class="required">*</span><?php
+        <td><?php
             echo GetMessage("RECEIVER_PHONE") ?></td>
         <td><input type="text" name="receiver-phone" value="<?= htmlspecialcharsbx((string)($propertyCodeValue['PHONE'] ?? '')) ?>"></td>
     </tr>
@@ -615,7 +615,7 @@ echo (int)$ID ?>"
         </td>
     </tr>
     <tr>
-        <td><span class="required">*</span><?php
+        <td><?php
             echo GetMessage("SENDER_TERMINAL") ?></td>
         <td><input type="text" name="sender-terminal"
                    value="<?php
@@ -645,14 +645,14 @@ echo (int)$ID ?>"
         // Яндекс: имя и телефон отправителя скрыты, но отправляются из настроек (как в МойСклад).
         $senderContactRowAttr = $typeMethod['name'] === 'yandex' ? ' style="display:none"' : ''; ?>
     <tr<?= $senderContactRowAttr ?>>
-        <td><span class="required">*</span><?php
+        <td><?php
             echo GetMessage("SENDER_NAME") ?></td>
         <td><input type="text" name="sender-name"
                    value="<?php
                    echo htmlspecialcharsbx(Option::get(Config::MODULE_ID, 'sender-name')) ?>"></td>
     </tr>
     <tr<?= $senderContactRowAttr ?>>
-        <td><span class="required">*</span><?php
+        <td><?php
             echo GetMessage("SENDER_PHONE") ?></td>
         <td><input type="text" name="sender-phone"
                    value="<?php
@@ -660,7 +660,7 @@ echo (int)$ID ?>"
     </tr>
     <?php endif; ?>
     <tr>
-        <td><span class="required">*</span><?php
+        <td><?php
             echo GetMessage("SENDER_EMAIL") ?></td>
         <td><input type="text" name="sender-email"
                    value="<?php
@@ -669,14 +669,14 @@ echo (int)$ID ?>"
 
     <?php echo eslCardHeading(GetMessage('CARD_SENDER_ADDRESS')); ?>
     <tr>
-        <td><span class="required">*</span><?php
+        <td><?php
             echo GetMessage("SENDER_REGION") ?></td>
         <td><input type="text" name="sender-region"
                    value="<?php
                    echo htmlspecialcharsbx($senderDefaults['region']) ?>"></td>
     </tr>
     <tr>
-        <td><span class="required">*</span><?php
+        <td><?php
             echo GetMessage("SENDER_CITY") ?></td>
         <td><input type="text" name="sender-city" value="<?php
             echo htmlspecialcharsbx($senderDefaults['city']) ?>">
@@ -687,21 +687,21 @@ echo (int)$ID ?>"
         </td>
     </tr>
     <tr>
-        <td><span class="required">*</span><?php
+        <td><?php
             echo GetMessage("SENDER_STREET") ?></td>
         <td><input type="text" name="sender-street"
                    value="<?php
                    echo htmlspecialcharsbx($senderDefaults['street']) ?>"></td>
     </tr>
     <tr>
-        <td><span class="required">*</span><?php
+        <td><?php
             echo GetMessage("SENDER_HOUSE") ?></td>
         <td><input type="text" name="sender-house" value="<?php
             echo htmlspecialcharsbx($senderDefaults['house']) ?>">
         </td>
     </tr>
     <tr>
-        <td><span class="required">*</span><?php
+        <td><?php
             echo GetMessage("SENDER_ROOM") ?></td>
         <td><input type="text" name="sender-room" value="<?php
             echo htmlspecialcharsbx($senderDefaults['room']) ?>">
@@ -867,12 +867,6 @@ echo (int)$ID ?>"
     <?php
     $tabControl->ShowWarnings("post_form", $message); ?>
 
-    <?php
-    echo BeginNote(); ?>
-    <span class="required">*</span><?php
-    echo GetMessage("REQUIRED_FIELDS") ?>
-    <?php
-    echo EndNote(); ?>
 </form>
 <script>
     eslUnloadingFormInit('eslUnloadngForm', '/bitrix/services/main/ajax.php?action=eshoplogistic:delivery.api.ajaxhandler.unloadingForm');

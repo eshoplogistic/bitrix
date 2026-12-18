@@ -29,12 +29,6 @@ form[name^=unloading_form] .adm-detail-content-item-block {
     padding: clamp(12px, 2vw, 28px) !important;
 }
 
-/* ---------- Required asterisk ---------- */
-form[name^=unloading_form] span.required {
-    color: #ef4444;
-    margin: 0 0 0 3px;
-}
-
 /* ---------- Error message ---------- */
 .error-msg .esl-error-box {
     border: 1px solid rgba(239, 68, 68, 0.3);
