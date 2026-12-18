@@ -1,21 +1,38 @@
 /* =============================================
    EShopLogistic — Форма выгрузки: единый стиль
+   (тот же дизайн, что у страницы настроек модуля, install/css/settings.css)
    ============================================= */
+
+form[name^=unloading_form] {
+    --esl-accent: #4a7dff;
+    --esl-accent-dark: #3563e0;
+    --esl-accent-soft: rgba(74, 125, 255, 0.12);
+    --esl-text: #1a2540;
+    --esl-text-muted: #5a6782;
+    --esl-text-faint: #93a0bd;
+    --esl-border: #dde3ed;
+    --esl-border-soft: #eef1f7;
+    --esl-bg-page: #f2f4f8;
+    --esl-bg-card: #ffffff;
+    --esl-bg-subtle: #f8f9fc;
+    --esl-radius-sm: 6px;
+    --esl-shadow-card: 0 1px 2px rgba(20, 30, 60, .05), 0 2px 10px rgba(20, 30, 60, .045);
+}
 
 /* ---------- Общий фон вкладок ---------- */
 form[name^=unloading_form] .adm-detail-content {
-    background: #f2f4f8 !important;
+    background: var(--esl-bg-page) !important;
 }
 
 form[name^=unloading_form] .adm-detail-content-item-block {
     background: transparent !important;
-    padding: 20px !important;
+    padding: clamp(12px, 2vw, 28px) !important;
 }
 
 /* ---------- Required asterisk ---------- */
 form[name^=unloading_form] span.required {
     color: #ef4444;
-    margin-right: 3px;
+    margin: 0 0 0 3px;
 }
 
 /* ---------- Error message ---------- */
@@ -24,7 +41,7 @@ form[name^=unloading_form] span.required {
     padding: 10px 14px;
     color: #7f1d1d;
     background-color: #fee2e2;
-    border-radius: 6px;
+    border-radius: 8px;
     font-size: 13px;
     margin: 0 0 12px 0;
 }
@@ -52,176 +69,251 @@ form[name^=unloading_form] span.required {
 }
 
 /* =============================================
-   ВКЛАДКИ 1 и 2 — Общее / Получатель / Отправитель
+   Карточки (вкладки «Получатель», «Отправитель», «Места»)
+   Собираются в install/js/admin.js (eslUnloadingBuildCards) из строк
+   tr.esl-card-heading и следующих за ними строк формы.
    ============================================= */
 
-/* Карточка-таблица */
-form[name^=unloading_form] #edit1 .edit-table,
-form[name^=unloading_form] #edit2 .edit-table {
+form[name^=unloading_form] .adm-detail-content-item-block:has(> .esl-unl-layout) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+}
+
+form[name^=unloading_form] table.esl-unl-layout {
+    display: block;
+    box-sizing: border-box;
     width: 100%;
-    border-collapse: separate !important;
-    border-spacing: 0 !important;
-    background: #ffffff;
-    border: 1px solid #dde3ed;
-    border-radius: 8px;
-    overflow: hidden;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-}
-
-/* Строки */
-form[name^=unloading_form] #edit1 .edit-table tr,
-form[name^=unloading_form] #edit2 .edit-table tr {
-    transition: background 0.12s ease;
-}
-
-form[name^=unloading_form] #edit1 .edit-table tr:hover td,
-form[name^=unloading_form] #edit2 .edit-table tr:hover td {
-    background: #f7f9fd;
-}
-
-/* Ячейка-лейбл (первая td) */
-form[name^=unloading_form] #edit1 .edit-table tr > td:first-child,
-form[name^=unloading_form] #edit2 .edit-table tr > td:first-child,
-form[name^=unloading_form] #edit1 .adm-detail-content-cell-l,
-form[name^=unloading_form] #edit2 .adm-detail-content-cell-l {
-    font-size: 13px !important;
-    color: #5a6782 !important;
-    font-weight: 500 !important;
-    padding: 9px 12px 9px 16px !important;
-    vertical-align: middle !important;
-    border-bottom: 1px solid #f0f2f7 !important;
-    width: 230px !important;
-    white-space: nowrap;
-    background: transparent;
-}
-
-/* Ячейка-контрол (вторая td) */
-form[name^=unloading_form] #edit1 .edit-table tr > td:last-child,
-form[name^=unloading_form] #edit2 .edit-table tr > td:last-child,
-form[name^=unloading_form] #edit1 .adm-detail-content-cell-r,
-form[name^=unloading_form] #edit2 .adm-detail-content-cell-r {
-    padding: 6px 16px 6px 10px !important;
-    vertical-align: middle !important;
-    border-bottom: 1px solid #f0f2f7 !important;
-    background: transparent;
-}
-
-/* Разделитель — строка с hr */
-form[name^=unloading_form] #edit1 .edit-table tr > td:first-child hr,
-form[name^=unloading_form] #edit2 .edit-table tr > td:first-child hr {
-    border: none;
-    border-top: 1px solid #dde3ed;
-    margin: 0;
-}
-
-/* Заголовки секций (h3) */
-form[name^=unloading_form] #edit1 .edit-table h3,
-form[name^=unloading_form] #edit2 .edit-table h3 {
-    font-size: 11px !important;
-    font-weight: 700 !important;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #6b7a99;
-    margin: 2px 0 !important;
-    padding: 0 !important;
-}
-
-/* Строка с разделителем: убираем hover и фон */
-form[name^=unloading_form] #edit1 .edit-table tr:has(hr):hover td,
-form[name^=unloading_form] #edit2 .edit-table tr:has(hr):hover td,
-form[name^=unloading_form] #edit1 .edit-table tr:has(h3):hover td,
-form[name^=unloading_form] #edit2 .edit-table tr:has(h3):hover td {
+    max-width: 1180px;
+    border: 0 !important;
     background: transparent !important;
-    cursor: default;
+    color: var(--esl-text);
+    font: 14px/1.45 system-ui, sans-serif;
 }
 
-/* ---------- Текстовые инпуты ---------- */
-form[name^=unloading_form] #edit1 input[type="text"],
-form[name^=unloading_form] #edit2 input[type="text"],
-form[name^=unloading_form] #edit1 input[type="date"],
-form[name^=unloading_form] #edit2 input[type="date"] {
+form[name^=unloading_form] table.esl-unl-layout > tbody {
+    display: grid;
+    gap: 16px;
+}
+
+form[name^=unloading_form] table.esl-unl-layout > tbody > tr,
+form[name^=unloading_form] table.esl-unl-layout > tbody > tr > td {
+    display: block;
+    width: auto !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+}
+
+form[name^=unloading_form] .esl-unl-card {
+    border: 1px solid var(--esl-border);
+    border-radius: 12px;
+    background: var(--esl-bg-card);
+    box-shadow: var(--esl-shadow-card);
+    text-align: left;
+}
+
+form[name^=unloading_form] .esl-unl-card__header {
+    padding: 15px 20px;
+    border-bottom: 1px solid var(--esl-border-soft);
+    color: var(--esl-text);
+    font-size: 15px;
+    font-weight: 650;
+}
+
+/* Поля карточки: подпись над полем, две колонки */
+form[name^=unloading_form] table.esl-unl-fields {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    padding: 18px 20px 20px;
+    border: 0 !important;
+    font-size: 13px;
+}
+
+form[name^=unloading_form] table.esl-unl-fields > tbody {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 24px;
+    align-items: start;
+}
+
+form[name^=unloading_form] table.esl-unl-fields > tbody > tr {
+    display: block;
+    min-width: 0;
+}
+
+form[name^=unloading_form] table.esl-unl-fields > tbody > tr > td {
+    display: block;
+    width: auto !important;
+    min-width: 0;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    text-align: left !important;
+    white-space: normal !important;
+    vertical-align: top !important;
+}
+
+form[name^=unloading_form] table.esl-unl-fields > tbody > tr[hidden] {
+    display: none !important;
+}
+
+form[name^=unloading_form] table.esl-unl-fields > tbody > .esl-unl-field--wide {
+    grid-column: 1 / -1;
+}
+
+form[name^=unloading_form] .esl-unl-field--control > td:first-child {
+    margin-bottom: 6px;
+}
+
+form[name^=unloading_form] .esl-unl-field__label {
+    color: var(--esl-text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Чекбокс — строка-переключатель, как на странице настроек */
+form[name^=unloading_form] table.esl-unl-fields > tbody > .esl-unl-field--toggle {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    min-height: 41px;
+    box-sizing: border-box;
+    padding: 8px 11px;
+    border: 1px solid var(--esl-border-soft);
+    border-radius: 8px;
+    background: var(--esl-bg-subtle);
+}
+
+form[name^=unloading_form] .esl-unl-field--toggle .esl-unl-field__label {
+    font-weight: 400;
+}
+
+form[name^=unloading_form] .esl-unl-field--toggle > td:last-child {
+    display: flex;
+}
+
+/* Значение поля только для чтения (тип "readonly" динамических полей ТК) */
+form[name^=unloading_form] .esl-readonly-value {
+    min-height: 36px;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border: 1px solid var(--esl-border-soft);
+    border-radius: var(--esl-radius-sm);
+    background: var(--esl-bg-subtle);
+    color: var(--esl-text-muted);
+}
+
+/* ---------- Поля ввода ---------- */
+form[name^=unloading_form] .esl-unl-fields :is(input[type="text"], input[type="email"], input[type="date"], input[type="time"], textarea, select) {
+    width: 100% !important;
+    max-width: none !important;
+    min-width: 0 !important;
+    min-height: 36px;
+    height: auto !important;
+    box-sizing: border-box;
+    margin: 0 !important;
     border: 1px solid #c8d0e0 !important;
-    border-radius: 5px !important;
+    border-radius: var(--esl-radius-sm) !important;
     padding: 5px 10px !important;
     font-size: 13px !important;
-    color: #1a2540 !important;
-    background: #fafbfd !important;
+    color: var(--esl-text) !important;
+    background-color: #fafbfd !important;
+    box-shadow: none !important;
     outline: none !important;
     transition: border-color 0.15s, box-shadow 0.15s;
-    width: 280px !important;
-    min-width: unset !important;
-    box-sizing: border-box;
-    height: auto !important;
 }
 
-form[name^=unloading_form] #edit1 input[type="text"]:focus,
-form[name^=unloading_form] #edit2 input[type="text"]:focus,
-form[name^=unloading_form] #edit1 input[type="date"]:focus,
-form[name^=unloading_form] #edit2 input[type="date"]:focus {
-    border-color: #4a7dff !important;
-    box-shadow: 0 0 0 3px rgba(74, 125, 255, 0.14) !important;
-    background: #fff !important;
+form[name^=unloading_form] .esl-unl-fields textarea {
+    padding: 8px 10px !important;
+    line-height: 1.5;
+    resize: vertical;
 }
 
-/* ---------- Select ---------- */
-form[name^=unloading_form] #edit1 select,
-form[name^=unloading_form] #edit2 select {
-    border: 1px solid #c8d0e0 !important;
-    border-radius: 5px !important;
-    padding: 5px 32px 5px 10px !important;
-    font-size: 13px !important;
-    color: #1a2540 !important;
-    background-color: #fafbfd !important;
+form[name^=unloading_form] .esl-unl-fields select {
+    padding-right: 32px !important;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%236b7a99' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") !important;
     background-repeat: no-repeat !important;
     background-position: right 10px center !important;
-    outline: none !important;
     appearance: none !important;
     -webkit-appearance: none !important;
     cursor: pointer;
-    transition: border-color 0.15s, box-shadow 0.15s;
-    width: 280px !important;
-    min-width: unset !important;
 }
 
-form[name^=unloading_form] #edit1 select:focus,
-form[name^=unloading_form] #edit2 select:focus {
-    border-color: #4a7dff !important;
-    box-shadow: 0 0 0 3px rgba(74, 125, 255, 0.14) !important;
+form[name^=unloading_form] .esl-unl-fields :is(input, textarea, select):focus {
+    border-color: var(--esl-accent) !important;
+    box-shadow: 0 0 0 3px var(--esl-accent-soft) !important;
     background-color: #fff !important;
 }
 
-/* ---------- Textarea ---------- */
-form[name^=unloading_form] #edit1 textarea.typearea {
-    border: 1px solid #c8d0e0 !important;
-    border-radius: 5px !important;
-    padding: 8px 10px !important;
-    font-size: 13px !important;
-    color: #1a2540 !important;
-    background: #fafbfd !important;
-    outline: none !important;
-    transition: border-color 0.15s, box-shadow 0.15s;
-    resize: vertical;
-    width: 280px !important;
-    min-width: unset !important;
-    line-height: 1.5;
+form[name^=unloading_form] .esl-unl-fields input[readonly] {
+    color: var(--esl-text-muted) !important;
+    background-color: var(--esl-bg-subtle) !important;
+    cursor: default;
 }
 
-form[name^=unloading_form] #edit1 textarea.typearea:focus {
-    border-color: #4a7dff !important;
-    box-shadow: 0 0 0 3px rgba(74, 125, 255, 0.14) !important;
+form[name^=unloading_form] .esl-unl-fields input[readonly]:focus {
+    border-color: #c8d0e0 !important;
+    box-shadow: none !important;
+}
+
+/* ---------- Кнопки формы ---------- */
+form[name^=unloading_form] .adm-detail-content-btns-wrap,
+form[name^=unloading_form] .adm-detail-content-btns {
+    background: var(--esl-bg-page) !important;
+    border-top-color: var(--esl-border) !important;
+}
+
+form[name^=unloading_form] .adm-detail-content-btns :is(.esl-unl-btn-primary, .esl-unl-btn-secondary) {
+    min-height: 34px !important;
+    height: auto !important;
+    padding: 0 16px !important;
+    border-radius: 7px !important;
+    box-shadow: none !important;
+    text-shadow: none !important;
+    font-weight: 600 !important;
+    cursor: pointer;
+}
+
+form[name^=unloading_form] .adm-detail-content-btns .esl-unl-btn-primary {
+    border: 1px solid var(--esl-accent-dark) !important;
+    background: var(--esl-accent-dark) !important;
+    color: #fff !important;
+}
+
+form[name^=unloading_form] .adm-detail-content-btns .esl-unl-btn-primary:hover {
+    background: #284fc0 !important;
+}
+
+form[name^=unloading_form] .adm-detail-content-btns .esl-unl-btn-secondary {
+    border: 1px solid var(--esl-border) !important;
     background: #fff !important;
+    color: var(--esl-text) !important;
 }
 
-/* ---------- Toggle (единый для всех вкладок) ---------- */
+form[name^=unloading_form] .adm-detail-content-btns .esl-unl-btn-secondary:hover {
+    background: var(--esl-bg-subtle) !important;
+}
+
+@media (max-width: 720px) {
+    form[name^=unloading_form] table.esl-unl-fields > tbody {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    form[name^=unloading_form] .esl-unl-card__header,
+    form[name^=unloading_form] table.esl-unl-fields {
+        padding-left: 13px;
+        padding-right: 13px;
+    }
+}
 
 /* =============================================
-   ВКЛАДКА 3 — Места
+   ВКЛАДКА «Грузовые места»
    ============================================= */
-
-form[name^=unloading_form] #edit3 .adm-detail-content-item-block {
-    padding: 20px !important;
-}
 
 /* Обёртка таблицы мест + кнопка "Добавить место" (см. lib/helpers/table.php) —
    вид и разметка портированы из wp-content/plugins/eshoplogisticru (unloading.css). */
@@ -236,7 +328,6 @@ form[name^=unloading_form] .esl-table-scroll {
     background: #ffffff;
     border: 1px solid #dde3ed;
     border-radius: 8px;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
 }
 
 form[name^=unloading_form] .esl-places-table {
@@ -373,26 +464,32 @@ form[name^=unloading_form] .esl-delete_table_elem:hover {
 /* "Объединить все грузовые места в одно" — под таблицей мест (см. lib/view/unloading/form.php,
    вкладка "Места"), а не среди полей получателя. */
 form[name^=unloading_form] .esl-combine-places {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px 20px;
-    margin-top: 14px;
-    padding: 14px;
-    background: #f8f9fc;
-    border: 1px solid #dde3ed;
-    border-radius: 8px;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 24px;
 }
 
 form[name^=unloading_form] .esl-combine-places__field {
-    flex: 0 1 325px;
-    min-width: 160px;
+    min-width: 0;
 }
 
+/* Переключатель "Объединить" — строка-переключатель, как чекбоксы на других вкладках */
 form[name^=unloading_form] .esl-combine-places__field--checkbox {
-    flex: 1 1 100%;
+    grid-column: 1 / -1;
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 10px;
+    min-height: 41px;
+    box-sizing: border-box;
+    padding: 8px 11px;
+    border: 1px solid var(--esl-border-soft);
+    border-radius: 8px;
+    background: var(--esl-bg-subtle);
+}
+
+form[name^=unloading_form] .esl-combine-places__field--checkbox .esl-combine-places__label {
+    font-weight: 400;
 }
 
 form[name^=unloading_form] .esl-combine-places__field--checkbox .esl-combine-places__label {
@@ -402,88 +499,103 @@ form[name^=unloading_form] .esl-combine-places__field--checkbox .esl-combine-pla
 form[name^=unloading_form] .esl-combine-places__label {
     display: block;
     margin-bottom: 6px;
-    color: #6b7a99;
-    font-size: 12px;
+    color: var(--esl-text);
+    font-size: 13px;
     font-weight: 600;
+    cursor: pointer;
 }
 
 form[name^=unloading_form] .esl-combine-places__field input[type="text"] {
-    width: 100%;
+    width: 100% !important;
+    min-height: 36px;
     box-sizing: border-box;
-    border: 1px solid #c8d0e0;
-    border-radius: 4px;
-    padding: 6px 8px;
-    font-size: 13px;
-    color: #1a2540;
-    background: #ffffff;
+    margin: 0 !important;
+    border: 1px solid #c8d0e0 !important;
+    border-radius: var(--esl-radius-sm) !important;
+    padding: 5px 10px !important;
+    font-size: 13px !important;
+    color: var(--esl-text) !important;
+    background: #fafbfd !important;
+    outline: none !important;
+}
+
+form[name^=unloading_form] .esl-combine-places__field input[type="text"]:focus {
+    border-color: var(--esl-accent) !important;
+    box-shadow: 0 0 0 3px var(--esl-accent-soft) !important;
+    background: #fff !important;
+}
+
+@media (max-width: 720px) {
+    form[name^=unloading_form] .esl-combine-places {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 /* =============================================
-   ВКЛАДКА 4 — Дополнительные услуги
+   ВКЛАДКА «Дополнительные услуги» — группы услуг карточками
    ============================================= */
 
+form[name^=unloading_form] #edit4 .edit-table {
+    width: 100%;
+    max-width: 1180px;
+    margin: 0 auto;
+    border: 0 !important;
+    background: transparent !important;
+}
+
 form[name^=unloading_form] #edit4 .esl-services-td {
-    padding: 20px 0 !important;
-    background: #f2f4f8;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
 }
 
 form[name^=unloading_form] #edit4 .esl-services-container {
-    display: flex;
-    flex-direction: column;
+    display: grid;
     gap: 16px;
-    padding: 0 20px;
 }
 
 form[name^=unloading_form] #edit4 .esl-services-group {
-    background: #ffffff;
-    border: 1px solid #dde3ed;
-    border-radius: 8px;
-    overflow: hidden;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+    border: 1px solid var(--esl-border);
+    border-radius: 12px;
+    background: var(--esl-bg-card);
+    box-shadow: var(--esl-shadow-card);
+    text-align: left;
 }
 
 form[name^=unloading_form] #edit4 .titleBox {
-    font-size: 11px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: #6b7a99;
-    background: #f8f9fc;
-    border-bottom: 1px solid #dde3ed;
-    padding: 9px 16px;
     margin: 0;
+    padding: 15px 20px;
+    border-bottom: 1px solid var(--esl-border-soft);
+    color: var(--esl-text);
+    font-size: 15px;
+    font-weight: 650;
 }
 
 form[name^=unloading_form] #edit4 .esl-services-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 12px 24px;
+    padding: 18px 20px 20px;
 }
 
+/* Услуга — строка-переключатель, как на странице настроек */
 form[name^=unloading_form] #edit4 .form-field_add {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 9px 16px;
-    border-bottom: 1px solid #f0f2f7;
-    border-right: 1px solid #f0f2f7;
-    transition: background 0.12s ease;
-    min-height: 40px;
+    gap: 10px;
+    min-height: 41px;
     box-sizing: border-box;
-}
-
-form[name^=unloading_form] #edit4 .form-field_add:last-child {
-    border-bottom: none;
-}
-
-form[name^=unloading_form] #edit4 .form-field_add:hover {
-    background: #f7f9fd;
+    padding: 8px 11px;
+    border: 1px solid var(--esl-border-soft);
+    border-radius: 8px;
+    background: var(--esl-bg-subtle);
 }
 
 form[name^=unloading_form] #edit4 .label {
-    font-size: 13px;
-    color: #2d3a52;
     flex: 1;
-    margin-right: 16px;
+    color: var(--esl-text);
+    font-size: 13px;
     line-height: 1.4;
     cursor: pointer;
     user-select: none;
@@ -491,18 +603,20 @@ form[name^=unloading_form] #edit4 .label {
 
 /* Числовые поля */
 form[name^=unloading_form] #edit4 .form-value_number {
-    width: 68px !important;
-    padding: 4px 8px;
-    border: 1px solid #c8d0e0;
-    border-radius: 5px;
-    font-size: 13px;
-    color: #1a2540;
-    background: #fafbfd;
-    text-align: center;
-    outline: none;
-    transition: border-color 0.15s, box-shadow 0.15s;
-    margin-left: 0 !important;
+    width: 72px !important;
+    min-height: 30px;
+    box-sizing: border-box;
     flex-shrink: 0;
+    margin: 0 !important;
+    padding: 4px 8px !important;
+    border: 1px solid #c8d0e0 !important;
+    border-radius: var(--esl-radius-sm) !important;
+    font-size: 13px !important;
+    color: var(--esl-text) !important;
+    background: #fff !important;
+    text-align: center;
+    outline: none !important;
+    transition: border-color 0.15s, box-shadow 0.15s;
     -moz-appearance: textfield;
 }
 
@@ -512,9 +626,19 @@ form[name^=unloading_form] #edit4 .form-value_number::-webkit-inner-spin-button 
 }
 
 form[name^=unloading_form] #edit4 .form-value_number:focus {
-    border-color: #4a7dff;
-    box-shadow: 0 0 0 3px rgba(74, 125, 255, 0.14);
-    background: #fff;
+    border-color: var(--esl-accent) !important;
+    box-shadow: 0 0 0 3px var(--esl-accent-soft) !important;
+}
+
+/* Нет услуг у ТК */
+form[name^=unloading_form] #edit4 .esl-services-empty {
+    padding: 15px 20px;
+    border: 1px solid var(--esl-border);
+    border-radius: 12px;
+    background: var(--esl-bg-card);
+    box-shadow: var(--esl-shadow-card);
+    color: var(--esl-text-muted);
+    text-align: left;
 }
 
 /* Переключатель (toggle) — обёртка */

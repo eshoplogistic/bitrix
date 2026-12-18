@@ -31,6 +31,76 @@ function eslFieldLabel(array $explodeKey, string $name): string
     return $explodeKey[2] ?? GetMessage("ADDFIELDS_" . $name);
 }
 
+// Группы динамических полей, относящиеся к отправителю: рендерятся на вкладке
+// «Данные отправителя», остальные — на вкладке «Данные получателя».
+function eslIsSenderGroup(string $group): bool
+{
+    return $group === 'sender' || strpos($group, 'sender[') === 0 || strpos($group, 'delivery[location_from') === 0;
+}
+
+// Строка-заголовок карточки: в install/js/admin.js (eslUnloadingBuildCards) из неё
+// и следующих за ней строк собирается карточка в стиле страницы настроек.
+function eslCardHeading(string $title): string
+{
+    return '<tr class="esl-card-heading"><td colspan="2">' . htmlspecialcharsbx($title) . '</td></tr>';
+}
+
+// Выводит динамические поля выгрузки текущей ТК (lib/helpers/exportfileds.php) из групп,
+// для которых $filter вернул true. Группы-разделители hr/hr2/hr3 не выводятся: их роль
+// теперь выполняют карточки.
+function eslRenderDynamicGroups(array $fieldDelivery, callable $filter): void
+{
+    foreach ($fieldDelivery as $nameArr => $arr) {
+        $nameArr = (string)$nameArr;
+        if (in_array($nameArr, ['hr', 'hr2', 'hr3'], true) || !is_array($arr) || !$filter($nameArr)) {
+            continue;
+        }
+        foreach ($arr as $key => $value) {
+            eslRenderDynamicField($nameArr, (string)$key, $value);
+        }
+    }
+}
+
+function eslRenderDynamicField(string $nameArr, string $key, $value): void
+{
+    $explodeKey = explode('||', $key);
+    $name = $explodeKey[0];
+    $type = $explodeKey[1] ?? '';
+    $label = eslFieldLabel($explodeKey, $name);
+    $inputName = htmlspecialcharsbx($nameArr) . '[' . htmlspecialcharsbx($name) . ']';
+    $fieldValue = is_array($value) ? '' : htmlspecialcharsbx((string)$value);
+
+    switch ($type) {
+        case 'hidden':
+            echo '<tr hidden><td colspan="2"><input type="hidden" name="' . $inputName . '" value="' . $fieldValue . '"></td></tr>';
+            break;
+        case 'readonly':
+            echo '<tr><td>' . $label . '</td><td><div class="esl-readonly-value">' . $fieldValue . '</div></td></tr>';
+            break;
+        case 'text':
+        case 'date':
+        case 'time':
+            echo '<tr><td>' . $label . '</td><td><input type="' . $type . '" name="' . $inputName . '" value="' . $fieldValue . '"></td></tr>';
+            break;
+        case 'textarea':
+            echo '<tr><td>' . $label . '</td><td><textarea class="typearea" name="' . $inputName . '" cols="45" rows="3">' . $fieldValue . '</textarea></td></tr>';
+            break;
+        case 'checkbox':
+            // Значение — готовый атрибут ("checked" или пустая строка) из exportfileds.php.
+            echo '<tr><td>' . $label . '</td><td><label class="esl-toggle">'
+                . '<input type="checkbox" name="' . $inputName . '" ' . ($value === 'checked' ? 'checked' : '') . '>'
+                . '<span class="esl-toggle__track"></span></label></td></tr>';
+            break;
+        case 'select':
+            echo '<tr><td>' . $label . '</td><td><select name="' . $inputName . '">';
+            foreach ((array)$value as $k => $v) {
+                echo '<option value="' . htmlspecialcharsbx((string)$k) . '">' . htmlspecialcharsbx((string)$v) . '</option>';
+            }
+            echo '</select></td></tr>';
+            break;
+    }
+}
+
 global $USER;
 $moduleRight = $APPLICATION->GetGroupRight(Config::MODULE_ID);
 $saleRight   = $APPLICATION->GetGroupRight("sale");
@@ -358,6 +428,11 @@ echo (int)$ID ?>"
     <?php
     $tabControl->BeginNextTab(); ?>
     <?php
+    // Вкладка разбита на карточки, как страница настроек модуля: строка-заголовок
+    // tr.esl-card-heading открывает карточку, все строки до следующего заголовка
+    // попадают в неё (собирает eslUnloadingBuildCards() в install/js/admin.js).
+    // Карточка, в которой не осталось видимых полей, скрывается целиком.
+    echo eslCardHeading(GetMessage('CARD_DELIVERY'));
     if ($fulfillment): ?>
         <tr>
             <td><?php
@@ -373,8 +448,7 @@ echo (int)$ID ?>"
     endif; ?>
     <tr>
         <td><?php
-            echo GetMessage("TYPE_DELIVERY") ?>:
-        </td>
+            echo GetMessage("TYPE_DELIVERY") ?></td>
         <td>
             <select name="delivery_type">
                 <option value="door" <?php
@@ -395,11 +469,13 @@ echo (int)$ID ?>"
             echo GetMessage("TERMINAL_CODE") ?></td>
         <td><input type="text" name="terminal-code" value="<?= htmlspecialcharsbx((string)($addressShipping['terminal_code'] ?? '')) ?>"></td>
     </tr>
-    <tr>
+    <tr class="esl-unl-field--wide">
         <td><span class="required">*</span><?php
             echo GetMessage("TERMINAL_ADDRESS") ?></td>
         <td><input type="text" name="terminal-address" value="<?= htmlspecialcharsbx((string)($addressShipping['terminal_address'] ?? '')) ?>"></td>
     </tr>
+
+    <?php echo eslCardHeading(GetMessage('CARD_RECEIVER_ADDRESS')); ?>
     <tr>
         <td><span class="required">*</span><?php
             echo GetMessage("RECEIVER_REGION") ?></td>
@@ -428,6 +504,21 @@ echo (int)$ID ?>"
         <td><input type="text" name="receiver-room" value="<?= htmlspecialcharsbx((string)$parsedAddress['room']) ?>"></td>
     </tr>
     <tr>
+        <td><?= GetMessage('RECEIVER_DISTRICT') ?></td>
+        <td><input type="text" name="receiver-district"></td>
+    </tr>
+    <tr>
+        <td><?= GetMessage('RECEIVER_CITY_FIAS') ?></td>
+        <td><input type="text" name="delivery-location_to-city_fias"></td>
+    </tr>
+    <?php
+    // Динамические поля адреса доставки (например индекс у Почты России).
+    eslRenderDynamicGroups($fieldDelivery, static function (string $group): bool {
+        return strpos($group, 'delivery[location_to') === 0;
+    }); ?>
+
+    <?php echo eslCardHeading(GetMessage('CARD_RECEIVER')); ?>
+    <tr>
         <td><span class="required">*</span><?php
             echo GetMessage("RECEIVER_NAME") ?></td>
         <td><input type="text" name="receiver-name" value="<?= htmlspecialcharsbx((string)($propertyCodeValue['FIO'] ?? '')) ?>"></td>
@@ -437,10 +528,23 @@ echo (int)$ID ?>"
             echo GetMessage("RECEIVER_PHONE") ?></td>
         <td><input type="text" name="receiver-phone" value="<?= htmlspecialcharsbx((string)($propertyCodeValue['PHONE'] ?? '')) ?>"></td>
     </tr>
+    <?php // DPD — e-mail в своих полях ТК; Почта России — без e-mail получателя (как в МойСклад). ?>
+    <?php if ($typeMethod['name'] !== 'dpd' && $typeMethod['name'] !== 'postrf'): ?>
+    <tr>
+        <td><?= GetMessage('RECEIVER_EMAIL') ?></td>
+        <td><input type="email" name="receiver-email" value="<?= htmlspecialcharsbx((string)($propertyCodeValue['EMAIL'] ?? '')) ?>"></td>
+    </tr>
+    <?php endif; ?>
+    <?php
+    // Динамические поля получателя (тип, фамилия, документы, реквизиты и т.п.).
+    eslRenderDynamicGroups($fieldDelivery, static function (string $group): bool {
+        return $group === 'receiver' || strpos($group, 'receiver[') === 0;
+    }); ?>
+
+    <?php echo eslCardHeading(GetMessage('CARD_ORDER')); ?>
     <tr>
         <td><?php
-            echo GetMessage("PAYMENT_TYPE") ?>:
-        </td>
+            echo GetMessage("PAYMENT_TYPE") ?></td>
         <td>
             <select name="payment_type">
                 <option value="already_paid" <?= ($paymentTypeDefault === 'already_paid') ? 'selected' : '' ?>><?php
@@ -450,156 +554,15 @@ echo (int)$ID ?>"
             </select>
         </td>
     </tr>
-
     <tr>
         <td><?= GetMessage('CARRIER_ORDER_ID') ?></td>
         <td><input type="text" name="sender-custom-order-id" value="<?= htmlspecialcharsbx((string)$order->getField('ACCOUNT_NUMBER')) ?>"></td>
     </tr>
-    <?php // DPD — e-mail в своих полях ТК; Почта России — без e-mail получателя (как в МойСклад). ?>
-    <?php if ($typeMethod['name'] !== 'dpd' && $typeMethod['name'] !== 'postrf'): ?>
-    <tr>
-        <td><?= GetMessage('RECEIVER_EMAIL') ?></td>
-        <td><input type="email" name="receiver-email" value="<?= htmlspecialcharsbx((string)($propertyCodeValue['EMAIL'] ?? '')) ?>"></td>
-    </tr>
-    <?php endif; ?>
-    <tr>
-        <td><?= GetMessage('RECEIVER_DISTRICT') ?></td>
-        <td><input type="text" name="receiver-district"></td>
-    </tr>
-    <tr>
-        <td><?= GetMessage('RECEIVER_CITY_FIAS') ?></td>
-        <td><input type="text" name="delivery-location_to-city_fias"></td>
-    </tr>
-    <?php
-    // Динамические поля выгрузки текущей ТК (lib/helpers/exportfileds.php). Группы с ключом
-    // "sender"/"sender[...]"/"delivery[location_from]..." относятся к отправителю и рендерятся
-    // на вкладке «Данные отправителя» (см. ниже); здесь — всё, что относится к получателю/заказу.
-    // "order[combine_places]" рендерится отдельно на вкладке «Места», сразу под таблицей.
-    foreach ($fieldDelivery as $nameArr => $arr):
-        if ($nameArr === 'hr' || $nameArr === 'hr2' || $nameArr === 'hr3') {
-            continue;
-        }
-        if ($nameArr === 'order[combine_places]') {
-            continue;
-        }
-        if ($nameArr === 'sender' || strpos($nameArr, 'sender[') === 0 || strpos($nameArr, 'delivery[location_from') === 0) {
-            continue;
-        }
-        ?>
-
-        <?php
-        foreach ($arr as $key => $value):
-            $explodeKey = explode('||', $key);
-            $name = $explodeKey[0];
-            $type = $explodeKey[1];
-            ?>
-
-            <?php
-            $fieldValue  = htmlspecialcharsbx((string)$value);
-            $fieldName   = htmlspecialcharsbx((string)$name);
-            $fieldArr    = htmlspecialcharsbx((string)$nameArr);
-            if ($type === 'hidden'): ?>
-                <tr hidden><td colspan="2"><input type="hidden" name="<?= $fieldArr ?>[<?= $fieldName ?>]" value="<?= $fieldValue ?>"></td></tr>
-            <?php endif;
-            if ($type === 'readonly'): ?>
-                <tr><td><?= eslFieldLabel($explodeKey, $name) ?></td><td><?= $fieldValue ?></td></tr>
-            <?php endif;
-            if ($type === 'text'): ?>
-                <tr>
-                    <td><?php
-                        echo eslFieldLabel($explodeKey, $name) ?></td>
-                    <td><input type="text" name="<?= $fieldArr ?>[<?= $fieldName ?>]" value="<?= $fieldValue ?>"></td>
-                </tr>
-            <?php
-            endif; ?>
-            <?php
-            if ($type === 'date'): ?>
-                <tr>
-                    <td><?php
-                        echo eslFieldLabel($explodeKey, $name) ?></td>
-                    <td><input type="date" name="<?= $fieldArr ?>[<?= $fieldName ?>]" value="<?= $fieldValue ?>"></td>
-                </tr>
-            <?php
-            endif; ?>
-            <?php
-            if ($type === 'time'): ?>
-                <tr>
-                    <td><?php
-                        echo eslFieldLabel($explodeKey, $name) ?></td>
-                    <td><input type="time" name="<?= $fieldArr ?>[<?= $fieldName ?>]" value="<?= $fieldValue ?>"></td>
-                </tr>
-            <?php
-            endif; ?>
-            <?php
-            if ($type === 'textarea'): ?>
-                <tr>
-                    <td><?php
-                        echo eslFieldLabel($explodeKey, $name) ?></td>
-                    <td><textarea class="typearea" name="<?= $fieldArr ?>[<?= $fieldName ?>]" cols="45" rows="3"><?= $fieldValue ?></textarea></td>
-                </tr>
-            <?php
-            endif; ?>
-            <?php
-            if ($type === 'checkbox'):
-                ?>
-                <tr>
-                    <td><?php
-                        echo eslFieldLabel($explodeKey, $name) ?></td>
-                    <td>
-                        <label class="esl-toggle">
-                            <input type="checkbox" name="<?php
-                            echo $fieldArr ?>[<?php
-                            echo $fieldName ?>]" <?php echo $value ?>>
-                            <span class="esl-toggle__track"></span>
-                        </label>
-                    </td>
-                </tr>
-            <?php
-            endif; ?>
-            <?php
-            if ($type === 'select'): ?>
-                <tr>
-                    <td><?php
-                        echo eslFieldLabel($explodeKey, $name) ?>:
-                    </td>
-                    <td>
-                        <select name="<?php
-                        echo $fieldArr ?>[<?php
-                        echo $fieldName ?>]">
-                            <?php
-                            foreach ($value as $k => $v): ?>
-                                <option value="<?php
-                                echo htmlspecialcharsbx((string)$k) ?>"><?php
-                                    echo htmlspecialcharsbx((string)$v) ?></option>
-                            <?php
-                            endforeach; ?>
-                        </select>
-                    </td>
-                </tr>
-            <?php
-            endif; ?>
-            <?php
-            if ($type === 'hr'): ?>
-                <tr>
-                    <td></td>
-                    <td>
-                        <hr>
-                        <h3><?php
-                            echo GetMessage("ADDFIELDS_HR_" . $name) ?></h3></td>
-                </tr>
-            <?php
-            endif; ?>
-
-        <?php
-        endforeach; ?>
-    <?php
-    endforeach; ?>
-
     <tr>
         <td><?php
             echo GetMessage("UNLOAD_PRICE") ?></td>
         <td><input type="text" name="esl-unload-price" readonly="readonly" value="<?php
-            echo $orderData['PRICE_DELIVERY'] ?>"></td>
+            echo htmlspecialcharsbx((string)$orderData['PRICE_DELIVERY']) ?>"></td>
     </tr>
     <?php
     // В МС комментарий заказа скрыт для dpd/5POST/ПЭК (там его некуда девать в API
@@ -610,9 +573,22 @@ echo (int)$ID ?>"
     <tr>
         <td><?php
             echo GetMessage("COMMENT") ?></td>
-        <td><textarea class="typearea" name="comment" cols="45" rows="5" wrap="VIRTUAL"><?= $typeMethod['name'] === 'delline' ? htmlspecialcharsbx((string)Option::get(Config::MODULE_ID, 'order-comment-delline')) : '' ?></textarea></td>
+        <td><textarea class="typearea" name="comment" cols="45" rows="4" wrap="VIRTUAL"><?= $typeMethod['name'] === 'delline' ? htmlspecialcharsbx((string)Option::get(Config::MODULE_ID, 'order-comment-delline')) : '' ?></textarea></td>
     </tr>
     <?php endif; ?>
+
+    <?php
+    // Остальные динамические поля выгрузки текущей ТК (lib/helpers/exportfileds.php):
+    // тариф, параметры доставки, заказа и т.п. Группы отправителя ("sender"/"sender[...]"/
+    // "delivery[location_from]...") рендерятся на вкладке «Данные отправителя», а
+    // "order[combine_places]" — на вкладке «Грузовые места», под таблицей мест.
+    echo eslCardHeading(GetMessage('CARD_DELIVERY_PARAMS'));
+    eslRenderDynamicGroups($fieldDelivery, static function (string $group): bool {
+        return !eslIsSenderGroup($group)
+            && $group !== 'order[combine_places]'
+            && $group !== 'receiver' && strpos($group, 'receiver[') !== 0
+            && strpos($group, 'delivery[location_to') !== 0;
+    }); ?>
 
     <?php
     $tabControl->BeginNextTab(); ?>
@@ -621,11 +597,11 @@ echo (int)$ID ?>"
     // передаётся иначе (постамат/отделение), способ отгрузки в ТК/код терминала
     // отгрузки для них не запрашиваются.
     $showPickupSelect = Config::isCarrierFeatureEnabled('pickup_select', $typeMethod['name']);
+    echo eslCardHeading(GetMessage('CARD_SHIPMENT'));
     if ($showPickupSelect): ?>
     <tr>
         <td><?php
-            echo GetMessage("DELIVERY_METHOD_TERMINAL") ?>:
-        </td>
+            echo GetMessage("DELIVERY_METHOD_TERMINAL") ?></td>
         <td>
             <select name="pick_up">
                 <?php if ($typeMethod['name'] !== 'halva'): ?>
@@ -637,8 +613,31 @@ echo (int)$ID ?>"
             </select>
         </td>
     </tr>
+    <tr>
+        <td><span class="required">*</span><?php
+            echo GetMessage("SENDER_TERMINAL") ?></td>
+        <td><input type="text" name="sender-terminal"
+                   value="<?php
+                   echo htmlspecialcharsbx($senderDefaults['terminal']) ?>"></td>
+    </tr>
+    <?php endif; ?>
+    <?php if ($typeMethod['name'] === 'yandex' || $typeMethod['name'] === 'fivepost'): ?>
+    <tr>
+        <td><?php
+            echo GetMessage($typeMethod['name'] === 'fivepost' ? 'FIVEPOST_WAREHOUSE' : 'PLATFORM_ID') ?></td>
+        <td><input type="text" name="platform_id"
+                   value="<?php
+                   echo htmlspecialcharsbx((string)Option::get(Config::MODULE_ID, 'platform_id-' . $typeMethod['name'])) ?>"></td>
+    </tr>
     <?php endif; ?>
     <?php
+    // Дата/время забора груза и прочие параметры отгрузки (группы "delivery[location_from]...").
+    eslRenderDynamicGroups($fieldDelivery, static function (string $group): bool {
+        return strpos($group, 'delivery[location_from') === 0;
+    }); ?>
+
+    <?php
+    echo eslCardHeading(GetMessage('CARD_SENDER_CONTACTS'));
     // Деловые линии: имя и телефон отправителя — контактное лицо контрагента
     // (поля sender[counteragent][contact|phone] ниже), отдельные поля не нужны.
     if ($typeMethod['name'] !== 'delline'):
@@ -666,24 +665,8 @@ echo (int)$ID ?>"
                    value="<?php
                    echo htmlspecialcharsbx(Option::get(Config::MODULE_ID, 'sender-email')) ?>"></td>
     </tr>
-    <?php if ($showPickupSelect): ?>
-    <tr>
-        <td><span class="required">*</span><?php
-            echo GetMessage("SENDER_TERMINAL") ?></td>
-        <td><input type="text" name="sender-terminal"
-                   value="<?php
-                   echo htmlspecialcharsbx($senderDefaults['terminal']) ?>"></td>
-    </tr>
-    <?php endif; ?>
-    <?php if ($typeMethod['name'] === 'yandex' || $typeMethod['name'] === 'fivepost'): ?>
-    <tr>
-        <td><?php
-            echo GetMessage($typeMethod['name'] === 'fivepost' ? 'FIVEPOST_WAREHOUSE' : 'PLATFORM_ID') ?></td>
-        <td><input type="text" name="platform_id"
-                   value="<?php
-                   echo htmlspecialcharsbx((string)Option::get(Config::MODULE_ID, 'platform_id-' . $typeMethod['name'])) ?>"></td>
-    </tr>
-    <?php endif; ?>
+
+    <?php echo eslCardHeading(GetMessage('CARD_SENDER_ADDRESS')); ?>
     <tr>
         <td><span class="required">*</span><?php
             echo GetMessage("SENDER_REGION") ?></td>
@@ -725,107 +708,12 @@ echo (int)$ID ?>"
     </tr>
 
     <?php
-    // Динамические поля отправителя (группы "sender"/"sender[...]"/"delivery[location_from]...",
-    // отфильтрованные из общего цикла на вкладке «Данные получателя» выше).
-    foreach ($fieldDelivery as $nameArr => $arr):
-        if ($nameArr === 'hr' || $nameArr === 'hr2' || $nameArr === 'hr3') {
-            continue;
-        }
-        if (!($nameArr === 'sender' || strpos($nameArr, 'sender[') === 0 || strpos($nameArr, 'delivery[location_from') === 0)) {
-            continue;
-        }
-        ?>
-
-        <?php
-        foreach ($arr as $key => $value):
-            $explodeKey = explode('||', $key);
-            $name = $explodeKey[0];
-            $type = $explodeKey[1];
-            ?>
-
-            <?php
-            $fieldValue  = htmlspecialcharsbx((string)$value);
-            $fieldName   = htmlspecialcharsbx((string)$name);
-            $fieldArr    = htmlspecialcharsbx((string)$nameArr);
-            if ($type === 'text'): ?>
-                <tr>
-                    <td><?php
-                        echo eslFieldLabel($explodeKey, $name) ?></td>
-                    <td><input type="text" name="<?= $fieldArr ?>[<?= $fieldName ?>]" value="<?= $fieldValue ?>"></td>
-                </tr>
-            <?php
-            endif; ?>
-            <?php
-            if ($type === 'date'): ?>
-                <tr>
-                    <td><?php
-                        echo eslFieldLabel($explodeKey, $name) ?></td>
-                    <td><input type="date" name="<?= $fieldArr ?>[<?= $fieldName ?>]" value="<?= $fieldValue ?>"></td>
-                </tr>
-            <?php
-            endif; ?>
-            <?php
-            if ($type === 'time'): ?>
-                <tr>
-                    <td><?php
-                        echo eslFieldLabel($explodeKey, $name) ?></td>
-                    <td><input type="time" name="<?= $fieldArr ?>[<?= $fieldName ?>]" value="<?= $fieldValue ?>"></td>
-                </tr>
-            <?php
-            endif; ?>
-            <?php
-            if ($type === 'textarea'): ?>
-                <tr>
-                    <td><?php
-                        echo eslFieldLabel($explodeKey, $name) ?></td>
-                    <td><textarea class="typearea" name="<?= $fieldArr ?>[<?= $fieldName ?>]" cols="45" rows="3"><?= $fieldValue ?></textarea></td>
-                </tr>
-            <?php
-            endif; ?>
-            <?php
-            if ($type === 'checkbox'):
-                ?>
-                <tr>
-                    <td><?php
-                        echo eslFieldLabel($explodeKey, $name) ?></td>
-                    <td>
-                        <label class="esl-toggle">
-                            <input type="checkbox" name="<?php
-                            echo $fieldArr ?>[<?php
-                            echo $fieldName ?>]" <?php echo $value ?>>
-                            <span class="esl-toggle__track"></span>
-                        </label>
-                    </td>
-                </tr>
-            <?php
-            endif; ?>
-            <?php
-            if ($type === 'select'): ?>
-                <tr>
-                    <td><?php
-                        echo eslFieldLabel($explodeKey, $name) ?>:
-                    </td>
-                    <td>
-                        <select name="<?php
-                        echo $fieldArr ?>[<?php
-                        echo $fieldName ?>]">
-                            <?php
-                            foreach ($value as $k => $v): ?>
-                                <option value="<?php
-                                echo htmlspecialcharsbx((string)$k) ?>"><?php
-                                    echo htmlspecialcharsbx((string)$v) ?></option>
-                            <?php
-                            endforeach; ?>
-                        </select>
-                    </td>
-                </tr>
-            <?php
-            endif; ?>
-
-        <?php
-        endforeach; ?>
-    <?php
-    endforeach; ?>
+    // Динамические поля отправителя: группы "sender"/"sender[...]" (реквизиты, документ,
+    // контрагент и т.п.).
+    echo eslCardHeading(GetMessage('CARD_SENDER_PARAMS'));
+    eslRenderDynamicGroups($fieldDelivery, static function (string $group): bool {
+        return eslIsSenderGroup($group) && strpos($group, 'delivery[location_from') !== 0;
+    }); ?>
 
     <?php
     $tabControl->BeginNextTab(); ?>
@@ -836,7 +724,7 @@ echo (int)$ID ?>"
                 <div class="esl-services-container">
                     <?php
                     foreach ($additionalFields['data'] as $key => $value): ?>
-                        <div class="esl-services-group">
+                        <section class="esl-services-group">
                             <p class="titleBox"><?php
                                 // Название группы/поля и код поля приходят из ответа внешнего API
                                 // (Additional::sendExport()) - экранируем как непроверенные данные,
@@ -879,7 +767,7 @@ echo (int)$ID ?>"
                                 <?php
                                 endforeach; ?>
                             </div>
-                        </div>
+                        </section>
                     <?php
                     endforeach; ?>
                 </div>
@@ -888,14 +776,17 @@ echo (int)$ID ?>"
     <?php
     else: ?>
         <tr>
-            <td width="100%"><?php
-                echo GetMessage("ERROR_SERVICES") ?></td>
+            <td colspan="2" class="esl-services-td">
+                <div class="esl-services-empty"><?php
+                    echo GetMessage("ERROR_SERVICES") ?></div>
+            </td>
         </tr>
     <?php
     endif; ?>
 
     <?php
     $tabControl->BeginNextTab(); ?>
+    <?php echo eslCardHeading(GetMessage('FORM_SECTION_3')); ?>
     <tr>
         <td colspan="2">
             <?php
@@ -910,10 +801,10 @@ echo (int)$ID ?>"
     // (как в МС/WP: unloading.html.php / unloading-form.php, секция с таблицей мест).
     // Тело вкладки — table.edit-table, поэтому свой блок тоже оборачиваем в <tr><td colspan="2">,
     // иначе браузер выносит "голый" <div> из <tbody> и рвёт границы вкладок (foster parenting).
-    if (isset($fieldDelivery['order[combine_places]'])): ?>
+    if (isset($fieldDelivery['order[combine_places]'])):
+        echo eslCardHeading(GetMessage('COMBINE_PLACES_TITLE')); ?>
         <tr>
             <td colspan="2">
-                <h3><?= GetMessage('COMBINE_PLACES_TITLE') ?></h3>
                 <div class="esl-combine-places">
                     <?php foreach ($fieldDelivery['order[combine_places]'] as $key => $value):
                         $explodeKey = explode('||', $key);
@@ -938,7 +829,6 @@ echo (int)$ID ?>"
             </td>
         </tr>
     <?php endif; ?>
-
 
     <?php
     $tabControl->Buttons(

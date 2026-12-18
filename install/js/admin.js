@@ -129,6 +129,94 @@ function eslUnloadingApplyVisibilityRules() {
         var visible = payment.value === 'already_paid' && takePayment.checked;
         customCost.closest('tr').style.display = visible ? '' : 'none';
     }
+    eslUnloadingSyncCards();
+}
+
+// Карточки формы выгрузки — тот же вид, что у страницы настроек модуля (settings.js:
+// buildSettingsCards). В разметке (lib/view/unloading/form.php) карточку открывает строка
+// tr.esl-card-heading; она и все строки до следующего заголовка переносятся в карточку.
+// Переносятся сами <tr> с исходными полями — имена, значения и обработчики сохраняются,
+// а правила видимости выше по-прежнему скрывают строку через closest('tr').
+function eslUnloadingBuildCards(form) {
+    form.querySelectorAll('table.edit-table').forEach(function (table) {
+        if (!table.querySelector('tr.esl-card-heading')) {
+            return;
+        }
+        var fields = null;
+        Array.from(table.rows).forEach(function (row) {
+            if (row.classList.contains('esl-card-heading')) {
+                var card = document.createElement('section');
+                card.className = 'esl-unl-card';
+                var header = document.createElement('div');
+                header.className = 'esl-unl-card__header';
+                header.textContent = row.cells[0].textContent.trim();
+                var fieldsTable = document.createElement('table');
+                fieldsTable.className = 'esl-unl-fields';
+                fields = fieldsTable.createTBody();
+                card.append(header, fieldsTable);
+                row.className = 'esl-unl-card-row';
+                row.cells[0].replaceChildren(card);
+            } else if (fields) {
+                eslUnloadingPrepareRow(row);
+                fields.appendChild(row);
+            }
+        });
+        table.classList.add('esl-unl-layout');
+    });
+    eslUnloadingSyncCards();
+}
+
+// Строка "подпись | поле" -> подпись над полем (как на странице настроек), чекбокс —
+// строка-переключатель, textarea и строки в одну ячейку — на всю ширину карточки.
+function eslUnloadingPrepareRow(row) {
+    if (row.hidden) {
+        return;
+    }
+    if (row.cells.length !== 2) {
+        row.classList.add('esl-unl-field--wide');
+        return;
+    }
+    var cell = row.cells[0];
+    var input = row.cells[1].querySelector('input:not([type="hidden"]), select, textarea');
+    if (input && input.type === 'checkbox') {
+        row.classList.add('esl-unl-field', 'esl-unl-field--toggle');
+    } else {
+        row.classList.add('esl-unl-field', 'esl-unl-field--control');
+        if (input && input.tagName === 'TEXTAREA') {
+            row.classList.add('esl-unl-field--wide');
+        }
+    }
+
+    var label = document.createElement('label');
+    label.className = 'esl-unl-field__label';
+    while (cell.firstChild) {
+        label.appendChild(cell.firstChild);
+    }
+    // Звёздочку обязательного поля — после подписи, а не перед ней.
+    var required = label.querySelector('.required');
+    if (required) {
+        label.appendChild(required);
+    }
+    cell.appendChild(label);
+    if (input) {
+        input.id = input.id || 'esl-unl-' + input.name.replace(/[^\w-]+/g, '-');
+        label.htmlFor = input.id;
+    }
+}
+
+// Карточка, в которой не осталось видимых полей (все скрыты правилами видимости или
+// служебные hidden), скрывается целиком, чтобы не висел пустой заголовок.
+function eslUnloadingSyncCards() {
+    document.querySelectorAll('.esl-unl-card').forEach(function (card) {
+        var rows = Array.from(card.querySelector('.esl-unl-fields').tBodies[0].rows);
+        var visible = rows.some(function (row) {
+            return !row.hidden && row.style.display !== 'none';
+        });
+        var cardRow = card.closest('tr');
+        if (cardRow) {
+            cardRow.style.display = visible ? '' : 'none';
+        }
+    });
 }
 
 function eslUnloadingWireVisibilityRules() {
@@ -365,6 +453,7 @@ BX.ready(function () {
 
 function eslUnloadingFormInit(formId, actionUrl) {
     var form = document.getElementById(formId);
+    eslUnloadingBuildCards(form);
     ajaxFormEsl(form, actionUrl);
 
     BX.ready(function () {
@@ -374,10 +463,12 @@ function eslUnloadingFormInit(formId, actionUrl) {
         if (saveBtn) {
             saveBtn.value = BX.message('ESHOP_LOGISTIC_UNLOADING_SUBMIT_BTN');
             saveBtn.title = BX.message('ESHOP_LOGISTIC_UNLOADING_SUBMIT_BTN');
+            saveBtn.classList.add('esl-unl-btn-primary');
         }
         var cancelBtn = form.querySelector('input[name="cancel"]');
         if (cancelBtn) {
             cancelBtn.value = BX.message('ESHOP_LOGISTIC_UNLOADING_BACK_BTN');
+            cancelBtn.classList.add('esl-unl-btn-secondary');
         }
     });
 }

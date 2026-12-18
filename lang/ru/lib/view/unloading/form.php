@@ -111,3 +111,14 @@ $MESS['FIVEPOST_WAREHOUSE'] = 'Код вашего склада в систем�
 $MESS['COMBINE_PLACES_TITLE'] = 'Объединение грузовых мест';
 
 $MESS['CARRIER_ORDER_ID'] = 'Номер заказа для ТК';
+
+// Заголовки карточек формы выгрузки (eslCardHeading в lib/view/unloading/form.php)
+$MESS['CARD_DELIVERY'] = 'Доставка';
+$MESS['CARD_RECEIVER_ADDRESS'] = 'Адрес получателя';
+$MESS['CARD_RECEIVER'] = 'Получатель';
+$MESS['CARD_ORDER'] = 'Заказ и оплата';
+$MESS['CARD_DELIVERY_PARAMS'] = 'Параметры службы доставки';
+$MESS['CARD_SHIPMENT'] = 'Передача груза в ТК';
+$MESS['CARD_SENDER_CONTACTS'] = 'Контактное лицо';
+$MESS['CARD_SENDER_ADDRESS'] = 'Адрес отправителя';
+$MESS['CARD_SENDER_PARAMS'] = 'Реквизиты отправителя';
