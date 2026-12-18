@@ -418,7 +418,8 @@ if ($_GET['UNLOADING_SAVED']) {
 echo htmlspecialcharsbx($APPLICATION->GetCurPage()) ?>?elementId=<?php
 echo (int)$ID ?>"
       ENCTYPE="multipart/form-data"
-      name="unloading_form">
+      name="unloading_form"
+      novalidate>
     <div class="error-msg"></div>
 
     <?php

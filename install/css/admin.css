@@ -715,3 +715,22 @@ form[name^=unloading_form] .esl-toggle input[type="checkbox"]:focus ~ .esl-toggl
     font-size: 11px;
     color: #6b7280;
 }
+
+/* =============================================
+   Проверка полей (eslUnloadingValidate в install/js/admin.js)
+   ============================================= */
+/* Специфичность выше, чем у общих стилей полей карточек, таблицы мест и доп. услуг. */
+form[name^=unloading_form] .esl-unl-fields :is(input, select, textarea).esl-unl-invalid,
+form[name^=unloading_form] .esl-places-table td input.esl-unl-invalid,
+form[name^=unloading_form] .esl-combine-places__field input.esl-unl-invalid,
+form[name^=unloading_form] #edit4 input.esl-unl-invalid {
+    border-color: #ef4444 !important;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12) !important;
+}
+
+form[name^=unloading_form] .esl-unl-field__error {
+    margin-top: 5px;
+    color: #dc2626;
+    font-size: 12px;
+    line-height: 1.35;
+}
