@@ -28,6 +28,9 @@ Loc::loadMessages(__FILE__);
  */
 class ComponentOrder
 {
+	/** Код свойства "Адрес доставки", которое на доставке до ПВЗ скрываем и заполняем адресом пункта */
+	const ADDRESS_PROP_CODE = 'ADDRESS';
+
 	/** Adding button and delivery terms information for output
 	 * @param array $arResult
 	 * @param array $arUserResult
@@ -277,7 +280,10 @@ class ComponentOrder
 					: '';
 
 				$neededCodes = array();
-				if ($isDeliveryHasPvz) $neededCodes[] = "ESHOPLOGISTIC_PVZ";
+				if ($isDeliveryHasPvz) {
+					$neededCodes[] = "ESHOPLOGISTIC_PVZ";
+					$neededCodes[] = self::ADDRESS_PROP_CODE;
+				}
 				if ($fullAddress !== '') $neededCodes[] = "ESHOPLOGISTIC_FULL_ADDRESS";
 				if ($choseFrame) $neededCodes[] = "ESHOPLOGISTIC_CHOSE_FRAME";
 				if ($shipMethod) $neededCodes[] = "ESHOPLOGISTIC_SHIPPING_METHODS";
@@ -306,6 +312,33 @@ class ComponentOrder
 							$arUserResult['ORDER_PROP'][$propIdByCode['ESHOPLOGISTIC_PVZ']] = $pvz;
 					}
 
+					// Доставка до ПВЗ: поле "Адрес доставки" скрыто (hideAddressForPvz), при оформлении
+					// заполняем его адресом пункта. Здесь — до проверки обязательных свойств, которую
+					// sale.order.ajax делает только при оформлении (setOrderProperties, isOrderConfirmed);
+					// на обновлениях формы значение не трогаем.
+					if ($isDeliveryHasPvz && self::isOrderSaveRequest($request)
+						&& strpos((string)$delivery['CODE'], Config::DELIVERY_CODE . ':') === 0
+						&& isset($propIdByCode[self::ADDRESS_PROP_CODE])) {
+						$pvzValue = isset($propIdByCode['ESHOPLOGISTIC_PVZ'])
+							? trim((string)($arUserResult['ORDER_PROP'][$propIdByCode['ESHOPLOGISTIC_PVZ']] ?? ''))
+							: '';
+						// Значение ПВЗ: "код, адрес" — в адрес доставки идёт только адрес
+						// (тот же формат ждёт AdminDelivery::currentAddress)
+						$pvzAddress = $pvzValue !== '' ? trim((string)(explode(',', $pvzValue, 2)[1] ?? '')) : '';
+						if ($pvzAddress === '') {
+							$pvzAddress = $pvzValue;
+						}
+						$addressPropId = $propIdByCode[self::ADDRESS_PROP_CODE];
+						$currentAddress = trim((string)($arUserResult['ORDER_PROP'][$addressPropId] ?? ''));
+						// ПВЗ не выбран (допустимо, если в настройках отключена проверка ПВЗ): введённое
+						// покупателем не трогаем, пустое заполняем заглушкой — иначе скрытое
+						// обязательное поле не даст оформить заказ.
+						if ($pvzAddress === '') {
+							$pvzAddress = $currentAddress !== '' ? $currentAddress : Loc::getMessage('ESHOP_LOGISTIC_PVZ_ADDRESS_NOT_SELECTED');
+						}
+						$arUserResult['ORDER_PROP'][$addressPropId] = $pvzAddress;
+					}
+
 					if ($fullAddress !== '' && isset($propIdByCode['ESHOPLOGISTIC_FULL_ADDRESS'])) {
 						$arUserResult['ORDER_PROP'][$propIdByCode['ESHOPLOGISTIC_FULL_ADDRESS']] = $fullAddress;
 					}
@@ -330,6 +363,60 @@ class ComponentOrder
 
 	}
 
+
+	/** OnSaleComponentOrderJsData: если в форме выбран профиль модуля до ПВЗ, убирает поле
+	 * "Адрес доставки" — при оформлении его заполнит адресом пункта saleOrderPropertyPvzFill.
+	 * Профиль берём отмеченный в форме: в режиме виджета он меняется уже после
+	 * OnSaleComponentOrderProperties (orderDeliveryBuildListFrame).
+	 * @param array $arResult
+	 * @param array $arParams
+	 */
+	public static function hideAddressForPvz(&$arResult, &$arParams)
+	{
+		if (empty($arResult['JS_DATA']['ORDER_PROP']['properties'])) {
+			return;
+		}
+
+		$checkedDeliveryId = 0;
+		foreach ((array)($arResult['DELIVERY'] ?? array()) as $deliveryItem) {
+			if (($deliveryItem['CHECKED'] ?? '') === 'Y') {
+				$checkedDeliveryId = (int)$deliveryItem['ID'];
+				break;
+			}
+		}
+		if ($checkedDeliveryId <= 0) {
+			return;
+		}
+		$checkedDelivery = Delivery\Services\Table::getList(array(
+			'filter' => array('=ID' => $checkedDeliveryId),
+			'select' => array('CODE')
+		))->fetch();
+		$checkedCode = $checkedDelivery ? (string)$checkedDelivery['CODE'] : '';
+		if (strpos($checkedCode, Config::DELIVERY_CODE . ':') !== 0 || !self::isDeliveryHasPvz($checkedCode)) {
+			return;
+		}
+
+		$properties =& $arResult['JS_DATA']['ORDER_PROP']['properties'];
+		$isRemoved = false;
+		foreach ($properties as $key => $property) {
+			if (($property['CODE'] ?? '') === self::ADDRESS_PROP_CODE) {
+				unset($properties[$key]);
+				$isRemoved = true;
+			}
+		}
+		if ($isRemoved) {
+			$properties = array_values($properties);
+		}
+	}
+
+	/** Запрос оформления заказа в sale.order.ajax (а не обновление формы)
+	 * @param object $request
+	 * @return bool
+	 */
+	private static function isOrderSaveRequest($request)
+	{
+		return $request->get('soa-action') === 'saveOrderAjax' || $request->get('confirmorder') === 'Y';
+	}
 
 	/** Тариф ({code, name}), выбранный покупателем в виджете (framev2-script.js кладёт его в
 	 * eslData.tariff; orderDeliveryBuildListFrame сохраняет eslData в сессию как dataEsl).
@@ -539,8 +626,6 @@ class ComponentOrder
 						if ($parentDelivery['CODE'] == 'eslogistic') {
 
 							$propertyCollection = $order->getPropertyCollection();
-                            $propertyPvz = '';
-                            $propertyAddress = '';
                             $typeError = array();
                             $requaryPvz = Option::get(Config::MODULE_ID, 'requary_pvz');
 
@@ -553,14 +638,10 @@ class ComponentOrder
                                     }
                                 }
 								if ($propertyCode == 'ESHOPLOGISTIC_PVZ') {
-                                    $propertyPvz = $propertyItem;
 									if ($isDeliveryHasPvz && !$propertyItem->getValue() && $delivery['CODE'] !== 'eslogistic:postrf_term' && !$requaryPvz) {
                                         $typeError['ESHOPLOGISTIC_PVZ'] = 1;
 									}
 								}
-                                if ($propertyCode == 'ADDRESS'){
-                                    $propertyAddress = $propertyItem;
-                                }
                                 // Dostavista: API может посчитать цену и без адреса, но курьеру он нужен —
                                 // новый заказ без адреса из поля Dostavista не оформляем (админку не трогаем).
                                 if ($propertyCode == 'ESHOPLOGISTIC_FULL_ADDRESS'
@@ -571,17 +652,6 @@ class ComponentOrder
                                     $typeError['ESHOPLOGISTIC_FULL_ADDRESS'] = 1;
                                 }
 							}
-                            $requaryPvzAddress = Option::get(Config::MODULE_ID, 'requary_pvz_address');
-                            if($propertyPvz && $propertyAddress && $requaryPvzAddress){
-                                $requaryPvzAddressValue = $propertyPvz->getValue();
-                                if($requaryPvzAddressValue){
-                                    $pos = strpos($requaryPvzAddressValue, ',');
-                                    $noFirstTag = trim(substr($requaryPvzAddressValue, $pos+1));
-                                    if($noFirstTag)
-                                        $requaryPvzAddressValue = $noFirstTag;
-                                    $propertyAddress->setField("VALUE", $requaryPvzAddressValue);
-                                }
-                            }
 
 						}
                         if(isset($typeError['CHOSE_FRAME'])){

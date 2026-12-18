@@ -42,4 +42,17 @@ if (IsModuleInstalled('eshoplogistic.delivery')) {
 		'Eshoplogistic\Delivery\Event\Unloading',
 		'orderInfoBlockShow'
 	);
+
+	// Скрытие поля "Адрес доставки" на доставке до ПВЗ (ComponentOrder::hideAddressForPvz)
+	\Bitrix\Main\EventManager::getInstance()->registerEventHandlerCompatible(
+		'sale',
+		'OnSaleComponentOrderJsData',
+		'eshoplogistic.delivery',
+		'Eshoplogistic\Delivery\Event\ComponentOrder',
+		'hideAddressForPvz'
+	);
+
+	// Настройка "Сохранять адрес ПВЗ в качестве адреса доставки" убрана: адрес ПВЗ теперь
+	// подставляется всегда (ComponentOrder::saleOrderPropertyPvzFill)
+	\Bitrix\Main\Config\Option::delete('eshoplogistic.delivery', array('name' => 'requary_pvz_address'));
 }

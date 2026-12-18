@@ -20,7 +20,6 @@ $MESS["ESHOP_LOGISTIC_OPTIONS_WIDGET_KEY_SITES_TITLE"] = "Ключи widget дл
 $MESS["ESHOP_LOGISTIC_OPTIONS_WIDGET_KEY_SITES_HINT"] = "Виджет ESL привязывается к домену на стороне eShopLogistic.";
 $MESS["ESHOP_LOGISTIC_OPTIONS_WIDGET_KEY_SITES_PLACEHOLDER"] = "используется общий ключ";
 $MESS["ESHOP_LOGISTIC_OPTIONS_REQUARY_PVZ"] = "Отключить проверку поля с адресом ПВЗ";
-$MESS["ESHOP_LOGISTIC_OPTIONS_REQUARY_PVZ_ADDRESS"] = "Сохранять адрес ПВЗ в качестве адреса доставки";
 $MESS["ESHOP_LOGISTIC_OPTIONS_API_YAMAP_KEY"] = "Ключ API для Яндекс карты";
 $MESS["ESHOP_LOGISTIC_OPTIONS_API_YAMAP_KEY_DESC"] = "Ключ нужен для поиска ПВЗ на Яндекс Картах. Статистика использования доступна в кабинете Яндекса.";
 $MESS["ESHOP_LOGISTIC_OPTIONS_PAYMENT_DESCRIPTION"] = "Выберите способы оплаты Bitrix, соответствующие указанным ниже способам оплаты eShopLogistic:";

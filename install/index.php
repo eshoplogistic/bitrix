@@ -175,6 +175,14 @@ Class eshoplogistic_delivery extends CModule
 
 		$eventManager->registerEventHandlerCompatible(
 			'sale',
+			'OnSaleComponentOrderJsData',
+			$this->MODULE_ID,
+			'Eshoplogistic\Delivery\Event\ComponentOrder',
+			'hideAddressForPvz'
+		);
+
+		$eventManager->registerEventHandlerCompatible(
+			'sale',
 			'OnSaleOrderBeforeSaved',
 			$this->MODULE_ID,
 			'Eshoplogistic\Delivery\Event\ComponentOrder',
@@ -233,6 +241,14 @@ Class eshoplogistic_delivery extends CModule
 			$this->MODULE_ID,
 			'Eshoplogistic\Delivery\Event\ComponentOrder',
 			'saleOrderPropertyPvzFill'
+		);
+
+		$eventManager->unRegisterEventHandler(
+			'sale',
+			'OnSaleComponentOrderJsData',
+			$this->MODULE_ID,
+			'Eshoplogistic\Delivery\Event\ComponentOrder',
+			'hideAddressForPvz'
 		);
 
 		$eventManager->unRegisterEventHandler(

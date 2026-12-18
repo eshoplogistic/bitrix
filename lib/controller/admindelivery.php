@@ -566,7 +566,7 @@ class AdminDelivery extends Controller
     }
 
     /** Адрес для курьера, с которого начинается окно: для ПВЗ поле "Адрес" обычно содержит адрес
-     * пункта выдачи (настройка requary_pvz_address), курьеру он не подходит.
+     * пункта выдачи (на чекауте его подставляет ComponentOrder::saleOrderPropertyPvzFill), курьеру он не подходит.
      */
     private static function currentAddress(Sale\Order $order, Sale\Shipment $shipment): string
     {

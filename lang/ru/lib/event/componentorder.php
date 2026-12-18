@@ -18,4 +18,5 @@ $MESS["ESHOP_LOGISTIC_WIDGET_CALC_ERROR"] = "Ошибка при расчёте 
 $MESS["ESHOP_LOGISTIC_ADDRESS_FULL_BUTTON"] = "ОК";
 $MESS["ESHOP_LOGISTIC_WIDGET_SENDER_CITY_DEFAULT"] = "Основной склад";
 $MESS["ESHOP_LOGISTIC_ADDRESS_FULL_EMPTY"] = "Укажите адрес доставки для курьера Dostavista: улица и дом";
+$MESS["ESHOP_LOGISTIC_PVZ_ADDRESS_NOT_SELECTED"] = "Пункт выдачи не выбран";
 ?>

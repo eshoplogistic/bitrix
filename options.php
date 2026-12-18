@@ -954,12 +954,6 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                 eslSenderCitiesField(),
 				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_DISPLAY")) . '</span>',
                 array(
-                    "requary_pvz_address",
-                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_REQUARY_PVZ_ADDRESS"),
-                    "",
-                    array("checkbox")
-                ),
-                array(
                     "requary_pvz",
                     Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_REQUARY_PVZ"),
                     "",
