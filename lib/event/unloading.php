@@ -558,9 +558,54 @@ class Unloading
 
         if ($this->lastSaveError !== null) {
             Logger::log('UNLOADING_SAVE_FAILED', $this->lastSaveError, \CEventLog::SEVERITY_ERROR, $orderId);
+        } else {
+            $trackNumber = (string)($shippingMethods['answer']['state']['number'] ?? '');
+            if ($trackNumber !== '') {
+                self::syncShipmentTracking($orderId, $trackNumber);
+            }
         }
 
         return $shippingMethods;
+    }
+
+    /** Номер ТК (state.number) — в стандартное поле отгрузки "Идентификатор отправления"
+     * (TRACKING_NUMBER): его видно в блоке "Отгрузка" заказа, покупателю в личном кабинете,
+     * доступен почтовым шаблонам. Отдельным сохранением, после записи ответа ТК: отказ
+     * сохранить отгрузку не должен выглядеть как неудачная выгрузка.
+     * @param int $orderId
+     * @param string $trackNumber новый номер; '' — очистить
+     * @param string $onlyIfEquals очищать/менять только поле с этим значением ('' — любое)
+     */
+    private static function syncShipmentTracking($orderId, $trackNumber, $onlyIfEquals = '')
+    {
+        $order = Sale\Order::load($orderId);
+        if (!$order) {
+            return;
+        }
+        $isChanged = false;
+        foreach ($order->getShipmentCollection() as $shipment) {
+            /** @var Sale\Shipment $shipment */
+            if ($shipment->isSystem()) {
+                continue;
+            }
+            $delivery = $shipment->getDelivery();
+            if (!$delivery || strpos((string)$delivery->getCode(), Config::DELIVERY_CODE . ':') !== 0) {
+                continue;
+            }
+            $current = (string)$shipment->getField('TRACKING_NUMBER');
+            if ($current === $trackNumber || ($onlyIfEquals !== '' && $current !== $onlyIfEquals)) {
+                continue;
+            }
+            $shipment->setField('TRACKING_NUMBER', $trackNumber);
+            $isChanged = true;
+        }
+        if (!$isChanged) {
+            return;
+        }
+        $result = $order->save();
+        if (!$result->isSuccess()) {
+            Logger::log('UNLOADING_TRACKING_SAVE_FAILED', implode('; ', $result->getErrorMessages()), \CEventLog::SEVERITY_WARNING, $orderId);
+        }
     }
 
     /** Оставляет из ответа ТК только поля, которые модуль читает потом из свойства заказа
@@ -1333,6 +1378,7 @@ class Unloading
                 $value = (string)$propertyItem->getValue();
                 $shippingMethods = $value !== '' ? json_decode($value, true) : array();
                 if (is_array($shippingMethods)) {
+                    $clearedTrackNumber = (string)($shippingMethods['answer']['state']['number'] ?? '');
                     unset($shippingMethods['answer'], $shippingMethods['tracking'], $shippingMethods['pending_confirmation']);
                     $propertyItem->setValue($shippingMethods ? json_encode($shippingMethods, JSON_UNESCAPED_UNICODE) : '');
                 } else {
@@ -1347,6 +1393,12 @@ class Unloading
         }
 
         $order->save();
+
+        // Трек выгрузки, записанный модулем в отгрузку, больше не действителен; номер,
+        // который менеджер вписал вручную (отличается от сохранённого), не трогаем.
+        if (!empty($clearedTrackNumber)) {
+            self::syncShipmentTracking($orderId, '', $clearedTrackNumber);
+        }
 
         return ['type' => 'success', 'message' => Loc::GetMessage("ESHOP_LOGISTIC_UNLOADING_CLEAR_OK")];
     }
