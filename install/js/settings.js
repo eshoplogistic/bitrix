@@ -1118,3 +1118,423 @@ function eslSenderCitiesInit() {
 }
 
 BX.ready(eslSenderCitiesInit);
+
+// =============================================================================
+// Проверка полей страницы настроек в реальном времени (только на стороне браузера).
+// Валидатор ничего не меняет в значениях — сохраняется ровно то, что введено. Правила
+// взяты из того, как настройки используются в коде модуля:
+// - вес/габариты по умолчанию читаются через (int) (Helpers\OrderHandler,
+//   Event\ComponentOrder): дробная часть отбрасывается, пустой вес становится 0 —
+//   поэтому вес целый от 1, габариты целые от 0;
+// - реквизиты, контакты, паспорт, время забора и габариты объединённого места уходят
+//   в запрос выгрузки как есть — проверяются те же форматы, что и на форме выгрузки;
+// - коды терминалов, складов, характера груза и т.п. у ТК бывают любого вида —
+//   их формат не проверяется;
+// - поля, скрытые правилами видимости (ESL_VISIBILITY_RULES и др.), не используются
+//   при выгрузке и не проверяются. Поля в неактивной вкладке ТК или в свёрнутой
+//   карточке сохраняются вместе с формой — их проверяем.
+// =============================================================================
+
+var ESL_SET_RF_PASSPORT_TYPES = ['passport', '10'];
+
+function eslSetMsg(code) {
+    return BX.message('ESHOP_LOGISTIC_SETTINGS_VALIDATE_' + code) || code;
+}
+
+function eslSetDigits(value) {
+    return String(value).replace(/\D+/g, '');
+}
+
+function eslSetToday() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+// Та же проверка, что при выгрузке (Unloading::normalizePlaceDimensions).
+function eslSetIsDimensions(value) {
+    var parts = String(value).trim().split(/\s*[*xхXХ×]\s*/);
+    return parts.length === 3 && parts.every(function (part) {
+        part = part.replace(',', '.');
+        return /^\d+(\.\d+)?$/.test(part) && parseFloat(part) > 0;
+    });
+}
+
+function eslSetByName(form, name) {
+    return form.querySelector('[name="' + name + '"]');
+}
+
+// Группы способов оплаты в порядке, в котором их перебирает расчёт
+// (CalculateHandler::getCurrentPaymentTypes): платёжная система относится к первой
+// группе, где она выбрана, в остальных её выбор ни на что не влияет.
+var ESL_SET_PAYMENT_GROUPS = ['api_payment_card[]', 'api_payment_cache[]', 'api_payment_cashless[]', 'api_payment_prepay[]', 'api_payment_upon_receipt[]'];
+
+function eslSetSelectedValues(select) {
+    return Array.from(select.selectedOptions || []).map(function (option) { return option.value; });
+}
+
+function eslSetRowLabel(el) {
+    var row = el.closest('tr');
+    var label = row && row.cells[0] && row.cells[0].querySelector('label');
+    if (!label) {
+        return el.name;
+    }
+    var clone = label.cloneNode(true);
+    clone.querySelectorAll('.esl-hint').forEach(function (hint) { hint.remove(); });
+    return clone.textContent.trim();
+}
+
+// Общий ключ widget нужен, если хотя бы у одного сайта нет своего ключа (у такого сайта
+// виджет берёт общий ключ, а при пустом молча не выводится — ComponentOrder).
+function eslSetWidgetKeyRequired(form) {
+    var frameLib = eslSetByName(form, 'frame_lib');
+    if (!frameLib || !frameLib.checked) {
+        return false;
+    }
+    var siteKeys = Array.from(form.querySelectorAll('.esl-sitekeys__input'));
+    return !siteKeys.length || siteKeys.some(function (input) { return input.value.trim() === ''; });
+}
+
+// Ошибка поля или null.
+function eslSetCheckField(form, el) {
+    var name = el.name;
+    var raw = String(el.value || '');
+    var value = raw.trim();
+
+    // Без ключа API модуль не авторизуется в eShopLogistic: не работают ни расчёт,
+    // ни выгрузка. Остальные настройки страницы можно оставить пустыми — они нужны
+    // только тем, кто пользуется соответствующей функцией или ТК.
+    if (name === 'api_key' && value === '') {
+        return eslSetMsg('API_KEY_REQUIRED');
+    }
+    // Поле ключа видно только при включённом корзинном виджете.
+    if (name === 'widget_key' && value === '' && eslSetWidgetKeyRequired(form)) {
+        return eslSetMsg('WIDGET_KEY_REQUIRED');
+    }
+
+    // Группы оплат: пересечение — предупреждение (eslSetCheckWarning), не ошибка.
+    if (ESL_SET_PAYMENT_GROUPS.indexOf(name) !== -1) {
+        return null;
+    }
+
+    // Ключи API/виджета вставляют копированием — лишний пробел или перенос строки
+    // ломает авторизацию, а в самих ключах пробелов не бывает.
+    if (/^(api_key|api_yamap_key|widget_key)$|^widget_key_site\[/.test(name)) {
+        return /\s/.test(raw) && value !== '' ? eslSetMsg('SPACES') : null;
+    }
+
+    if (name === 'weight_default') {
+        return /^\d+$/.test(value) && parseInt(value, 10) >= 1 ? null : eslSetMsg('WEIGHT_DEFAULT');
+    }
+    if (/^(width|height|length)_default$/.test(name)) {
+        return value === '' || /^\d+$/.test(value) ? null : eslSetMsg('DIMENSION_DEFAULT');
+    }
+
+    if (value === '') {
+        return null;
+    }
+
+    if (name === 'sender-phone' || /^seller-phone-/.test(name)) {
+        var digits = eslSetDigits(value);
+        return /^[\d\s()+\-]+$/.test(value) && digits.length >= 10 && digits.length <= 15 ? null : eslSetMsg('PHONE');
+    }
+    if (/^sender-email(-|$)/.test(name)) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? null : eslSetMsg('EMAIL');
+    }
+    if (/-inn-|^sender-inn-/.test(name)) {
+        return /^(\d{10}|\d{12})$/.test(value) ? null : eslSetMsg('INN');
+    }
+    if (/-kpp-/.test(name)) {
+        return /^\d{4}[\dA-Z]{2}\d{3}$/.test(value) ? null : eslSetMsg('KPP');
+    }
+    if (name === 'receiver-unp-kit') {
+        return /^\d{9}$/.test(value) ? null : eslSetMsg('UNP');
+    }
+    if (name === 'receiver-bin-kit') {
+        return /^\d{12}$/.test(value) ? null : eslSetMsg('BIN');
+    }
+
+    // ПЭК: серия/номер проверяются только для паспорта РФ (пробелы допускаются).
+    if (name === 'sender-identity-series-pecom' || name === 'sender-identity-number-pecom') {
+        var docType = eslSetByName(form, 'sender-identity-type-pecom');
+        if (!docType || ESL_SET_RF_PASSPORT_TYPES.indexOf(docType.value) === -1) {
+            return null;
+        }
+        var isSeries = name === 'sender-identity-series-pecom';
+        return /^[\d\s]+$/.test(value) && eslSetDigits(value).length === (isSeries ? 4 : 6)
+            ? null : eslSetMsg(isSeries ? 'PASSPORT_SERIES' : 'PASSPORT_NUMBER');
+    }
+    if (name === 'sender-identity-date-pecom') {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+            return eslSetMsg('DATE');
+        }
+        return value > eslSetToday() ? eslSetMsg('DATE_FUTURE') : null;
+    }
+
+    // Деловые линии: интервал забора груза.
+    if (name === 'sender-time-to-delline') {
+        var from = eslSetByName(form, 'sender-time-from-delline');
+        return from && from.value && value <= from.value ? eslSetMsg('TIME_RANGE') : null;
+    }
+
+    if (/^combine-places-dimensions-/.test(name)) {
+        return eslSetIsDimensions(value) ? null : eslSetMsg('DIMENSIONS');
+    }
+    if (/^combine-places-weight-/.test(name)) {
+        return /^\d+([.,]\d+)?$/.test(value) && parseFloat(value.replace(',', '.')) > 0 ? null : eslSetMsg('WEIGHT');
+    }
+
+    return null;
+}
+
+// Предупреждение (не мешает сохранению) или null — для настроек, которые могли
+// выставить намеренно, но обычно это ошибка.
+function eslSetCheckWarning(form, el) {
+    // Платёжная система учитывается только в первой подходящей группе
+    // (CalculateHandler::getCurrentPaymentTypes), выбор в следующих не действует.
+    // Сохранять это не мешает: так могли настроить намеренно, и это работает.
+    var paymentIndex = ESL_SET_PAYMENT_GROUPS.indexOf(el.name);
+    if (paymentIndex > 0) {
+        for (var i = 0; i < paymentIndex; i++) {
+            var earlier = eslSetByName(form, ESL_SET_PAYMENT_GROUPS[i]);
+            if (!earlier) {
+                continue;
+            }
+            var taken = eslSetSelectedValues(earlier);
+            var duplicates = Array.from(el.selectedOptions).filter(function (option) {
+                return taken.indexOf(option.value) !== -1;
+            }).map(function (option) { return option.textContent.trim(); });
+            if (duplicates.length) {
+                var group = eslSetRowLabel(earlier);
+                if (duplicates.length > 1 && duplicates.length === el.selectedOptions.length) {
+                    return eslSetMsg('PAYMENT_DUPLICATE_ALL').replace('#GROUP#', group);
+                }
+                var systems = duplicates.length > 3
+                    ? duplicates.slice(0, 3).join(', ') + eslSetMsg('PAYMENT_MORE').replace('#COUNT#', duplicates.length - 3)
+                    : duplicates.join(', ');
+                return eslSetMsg('PAYMENT_DUPLICATE').replace('#SYSTEMS#', systems).replace('#GROUP#', group);
+            }
+        }
+        return null;
+    }
+
+    // Агент отслеживает только заказы в выбранных статусах (UnloadingHandler). Если
+    // статус "после выгрузки" в этот список не входит, агент перестанет обновлять
+    // заказ сразу после выгрузки. Пустой список — агент работает со всеми статусами.
+    if (el.name === 'after-unloading-status' || el.name === 'cron-status-unloading[]') {
+        var after = eslSetByName(form, 'after-unloading-status');
+        var cron = eslSetByName(form, 'cron-status-unloading[]');
+        if (!after || !cron || after.value === '') {
+            return null;
+        }
+        var statuses = eslSetSelectedValues(cron);
+        if (statuses.length && statuses.indexOf(after.value) === -1 && el.name === 'after-unloading-status') {
+            return eslSetMsg('STATUS_NOT_TRACKED');
+        }
+    }
+    return null;
+}
+
+function eslSetShowWarning(el, message) {
+    var host = eslSetErrorHost(el);
+    if (!host) {
+        return;
+    }
+    var note = document.createElement('div');
+    note.className = 'esl-set-error esl-set-warning';
+    note.textContent = message;
+    host.appendChild(note);
+}
+
+// Поле проверяется, если оно уходит с формой и не скрыто правилом видимости (у таких
+// строк выставлен hidden). Скрытая вкладка ТК, свёрнутая карточка и неактивная вкладка
+// Bitrix поле не исключают — оно всё равно сохраняется.
+function eslSetIsActive(form, el) {
+    if (!el.name || el.disabled || el.type === 'hidden' || el.type === 'button' || el.type === 'submit') {
+        return false;
+    }
+    var row = el.closest('tr');
+    while (row && form.contains(row)) {
+        if (row.hidden || row.style.display === 'none') {
+            return false;
+        }
+        row = row.parentElement && row.parentElement.closest('tr');
+    }
+    var sitekeys = el.closest('.esl-sitekeys-wrap');
+    var sitekeysRow = sitekeys && sitekeys.closest('tr');
+    return !(sitekeysRow && sitekeysRow.hidden);
+}
+
+function eslSetFieldLabel(el) {
+    var siteRow = el.closest('.esl-sitekeys__row');
+    if (siteRow) {
+        var site = siteRow.querySelector('.esl-sitekeys__site');
+        return site ? site.textContent.trim() : el.name;
+    }
+    var text = eslSetRowLabel(el);
+    // В сводке поля ТК подписываем названием службы — подписи у разных ТК одинаковые.
+    var panel = el.closest('section[role="tabpanel"]');
+    var heading = panel && panel.querySelector('h3');
+    return heading ? heading.textContent.trim() + ': ' + text : text;
+}
+
+function eslSetErrorHost(el) {
+    return el.closest('.esl-sitekeys__row') || el.closest('td');
+}
+
+function eslSetClearError(el) {
+    el.classList.remove('esl-set-invalid');
+    el.removeAttribute('aria-invalid');
+    var host = eslSetErrorHost(el);
+    if (!host) {
+        return;
+    }
+    if (host.classList.contains('esl-sitekeys__row')) {
+        var next = host.nextElementSibling;
+        if (next && next.classList.contains('esl-set-error')) {
+            next.remove();
+        }
+        return;
+    }
+    host.querySelectorAll(':scope > .esl-set-error').forEach(function (note) { note.remove(); });
+}
+
+function eslSetShowError(el, message) {
+    el.classList.add('esl-set-invalid');
+    el.setAttribute('aria-invalid', 'true');
+    var host = eslSetErrorHost(el);
+    if (!host) {
+        return;
+    }
+    var note = document.createElement('div');
+    note.className = 'esl-set-error';
+    note.textContent = message;
+    if (host.classList.contains('esl-sitekeys__row')) {
+        host.after(note);
+    } else {
+        host.appendChild(note);
+    }
+}
+
+// Сводка ошибок — над кнопкой "Сохранить", чтобы её было видно с любой вкладки.
+function eslSetSummary(form, errors) {
+    var box = form.querySelector('.esl-set-summary');
+    if (!errors.length) {
+        if (box) {
+            box.remove();
+        }
+        return;
+    }
+    if (!box) {
+        box = document.createElement('div');
+        box.className = 'esl-set-summary';
+        box.setAttribute('role', 'alert');
+        var buttons = form.querySelector('.adm-detail-content-btns') || form;
+        buttons.prepend(box);
+    }
+    box.innerHTML = '<div class="esl-set-summary__title">' + BX.util.htmlspecialchars(eslSetMsg('TITLE')) + '</div>'
+        + '<ul class="esl-set-summary__list">' + errors.map(function (error) {
+            return '<li>' + BX.util.htmlspecialchars(eslSetFieldLabel(error.el) + ': ' + error.message) + '</li>';
+        }).join('') + '</ul>';
+}
+
+// Показывает поле: вкладку Bitrix, вкладку ТК и свёрнутую карточку.
+function eslSetReveal(el) {
+    var bxTab = el.closest('.adm-detail-content');
+    if (bxTab && window.tabControl && typeof window.tabControl.SelectTab === 'function') {
+        window.tabControl.SelectTab(bxTab.id);
+    }
+    var panel = el.closest('section[role="tabpanel"]');
+    if (panel && panel.hidden) {
+        var tab = document.getElementById(panel.getAttribute('aria-labelledby'));
+        if (tab) {
+            tab.click();
+        }
+    }
+    var card = el.closest('details');
+    if (card && !card.open) {
+        card.open = true;
+    }
+    setTimeout(function () {
+        el.focus();
+        el.scrollIntoView({block: 'center'});
+    }, 0);
+}
+
+// submitted — была попытка сохранения: тогда показываем все ошибки и сводку.
+function eslSettingsValidate(form, reveal) {
+    var state = form.eslSetValidation;
+    var errors = [];
+    form.querySelectorAll('input, select, textarea').forEach(function (el) {
+        if (!el.name) {
+            return;
+        }
+        eslSetClearError(el);
+        if (!eslSetIsActive(form, el)) {
+            return;
+        }
+        var message = eslSetCheckField(form, el);
+        if (!message) {
+            var warning = eslSetCheckWarning(form, el);
+            if (warning) {
+                eslSetShowWarning(el, warning);
+            }
+            return;
+        }
+        errors.push({el: el, message: message});
+        // До попытки сохранения ошибку показываем у заполненного поля (в т.ч. у уже
+        // сохранённого неверного значения) и у поля, в котором уже побывали.
+        if (state.submitted || state.touched[el.name] || String(el.value).trim() !== '') {
+            eslSetShowError(el, message);
+        }
+    });
+
+    if (state.submitted) {
+        eslSetSummary(form, errors);
+    }
+    if (reveal && errors.length) {
+        eslSetReveal(errors[0].el);
+    }
+    return errors.length === 0;
+}
+
+function eslSettingsWireValidation(form) {
+    if (!form || form.eslSetValidation) {
+        return;
+    }
+    form.eslSetValidation = {submitted: false, touched: {}};
+    // Свою проверку показываем сами: встроенная проверка браузера молча блокирует
+    // отправку, если неверное поле лежит в скрытой вкладке ТК.
+    form.noValidate = true;
+
+    function touch(event) {
+        if (event.target && event.target.name) {
+            form.eslSetValidation.touched[event.target.name] = true;
+        }
+        eslSettingsValidate(form, false);
+    }
+    form.addEventListener('focusout', touch);
+    form.addEventListener('change', touch);
+    form.addEventListener('input', function (event) {
+        var el = event.target;
+        if (form.eslSetValidation.submitted || (el && el.classList && el.classList.contains('esl-set-invalid'))) {
+            eslSettingsValidate(form, false);
+        }
+    });
+    // Захват — раньше остальных обработчиков отправки; при ошибках форма не уходит.
+    form.addEventListener('submit', function (event) {
+        form.eslSetValidation.submitted = true;
+        if (!eslSettingsValidate(form, true)) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }
+    }, true);
+
+    eslSettingsValidate(form, false);
+}
+
+BX.ready(function () {
+    var table = document.querySelector('#edit table.edit-table, #unloading table.edit-table');
+    // Запускается после initSettingsTable (тот же BX.ready, зарегистрирован раньше):
+    // строки уже разложены по карточкам и вкладкам ТК, правила видимости применены.
+    eslSettingsWireValidation(table && table.closest('form'));
+});

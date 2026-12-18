@@ -1614,3 +1614,54 @@ input[name="status-form"] {
     cursor: pointer;
 }
 .esl-sendercities__result:hover { background: var(--esl-bg-subtle); color: var(--esl-accent); }
+
+/* =============================================
+   Проверка полей (eslSettingsValidate в install/js/settings.js)
+   ============================================= */
+#edit .esl-set-invalid,
+#unloading .esl-set-invalid,
+#edit .esl-fields .esl-field-control > td > .esl-set-invalid,
+#unloading .esl-fields .esl-field-control > td > .esl-set-invalid {
+    border-color: #ef4444 !important;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.12) !important;
+}
+
+#edit .esl-set-error,
+#unloading .esl-set-error {
+    flex-basis: 100%;
+    margin-top: 5px;
+    color: #dc2626;
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+/* Сводка над кнопкой "Сохранить" */
+.esl-set-summary {
+    margin: 0 0 12px;
+    padding: 10px 14px;
+    border: 1px solid rgba(239, 68, 68, 0.3);
+    border-radius: 8px;
+    background: #fee2e2;
+    color: #7f1d1d;
+    font-size: 13px;
+    text-align: left;
+}
+
+.esl-set-summary__title {
+    font-weight: 600;
+}
+
+.esl-set-summary__list {
+    margin: 4px 0 0;
+    padding-left: 18px;
+}
+
+.esl-set-summary__list li {
+    margin: 2px 0;
+}
+
+/* Предупреждение — не мешает сохранению */
+#edit .esl-set-warning,
+#unloading .esl-set-warning {
+    color: #b45309;
+}
