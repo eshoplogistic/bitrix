@@ -339,7 +339,8 @@ function ajaxFormEsl(obForm, link) {
 }
 
 // Инициализация формы выгрузки (lib/view/unloading/form.php): подключает ajax-сохранение
-// и переименовывает стандартную кнопку Bitrix ("Отмена") - её подпись не отражает, что
+// и переименовывает стандартные кнопки Bitrix: "Сохранить" -> "Выгрузить в ТК" (по ней заказ
+// уходит в ТК), "Отмена" - её подпись не отражает, что
 // кнопка всегда уводит к заказу (back_url) без сохранения, поэтому подпись переопределяем,
 // не трогая поведение самой кнопки.
 // Скрывает служебное свойство заказа "EShopLogistic данные для выгрузки" (сырой JSON
@@ -367,6 +368,13 @@ function eslUnloadingFormInit(formId, actionUrl) {
     ajaxFormEsl(form, actionUrl);
 
     BX.ready(function () {
+        // "Сохранить" на этой форме отправляет заказ в ТК — подпись должна это говорить
+        // (.adm-btn-save — сама кнопка, а не одноимённый hidden save=Y публичного режима)
+        var saveBtn = form.querySelector('input[name="save"].adm-btn-save');
+        if (saveBtn) {
+            saveBtn.value = BX.message('ESHOP_LOGISTIC_UNLOADING_SUBMIT_BTN');
+            saveBtn.title = BX.message('ESHOP_LOGISTIC_UNLOADING_SUBMIT_BTN');
+        }
         var cancelBtn = form.querySelector('input[name="cancel"]');
         if (cancelBtn) {
             cancelBtn.value = BX.message('ESHOP_LOGISTIC_UNLOADING_BACK_BTN');
