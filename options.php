@@ -198,12 +198,17 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 
 	if($authStatus['success'] == true) {
 
+		// Сколько дней аккаунт ещё проработает: бесплатные дни + оплаченные балансом.
+		// При малом остатке статус жёлтый с просьбой пополнить баланс, а не зелёный.
+		$daysLeft = (int)$authStatus['free_days'] + (int)$authStatus['paid_days'];
+		$expiringSoon = false;
 		if ($authStatus['blocked']) {
 			$accountStatus = Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_BLOCKED");
-			$noteStatusClass = 'esl-status-note--warn';
+			$noteStatusClass = 'esl-status-note--error';
 		} else {
 			$accountStatus = Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_ACTIVE");
-			$noteStatusClass = 'esl-status-note--ok';
+			$expiringSoon = $daysLeft <= Config::AUTH_EXPIRING_DAYS;
+			$noteStatusClass = $expiringSoon ? 'esl-status-note--warn' : 'esl-status-note--ok';
 		}
 
 		$note = Loc::getMessage(
@@ -215,6 +220,11 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 				'#PAID_DAYS#' => $authStatus['paid_days'],
 			)
 		);
+		if ($authStatus['blocked']) {
+			$note .= '<br>' . Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_BLOCKED_HINT");
+		} elseif ($expiringSoon) {
+			$note .= '<br>' . Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_EXPIRING_HINT");
+		}
 	} else {
 		$note = Loc::getMessage("ESHOP_LOGISTIC_UNAUTHORIZED");
 		$noteStatusClass = 'esl-status-note--error';

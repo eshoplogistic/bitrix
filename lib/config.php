@@ -18,6 +18,9 @@ class Config
 	const DELIVERY_CODE = 'eslogistic';
 	const CACHE_TIME = 3600;
 	const CACHE_DIR = 'eshoplogistic';
+	// Остаток дней работы аккаунта (бесплатные + оплаченные), при котором статус на
+	// странице настроек становится жёлтым с просьбой пополнить баланс.
+	const AUTH_EXPIRING_DAYS = 3;
 	const API_UNLOADIG = 'https://api.esplc.ru/';
 	const PARTNER_KEY = '264a7a5d5882787.70413622';
 	// Тестовый режим выгрузки заказов (портировано из МойСклад, AppConfig->appFake) —

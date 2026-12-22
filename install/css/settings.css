@@ -364,6 +364,18 @@
 }
 
 .esl-status-note--ok::before { background: #2fb670; }
+.esl-status-note--warn {
+    border-color: #f0dcae;
+    background: #fdf7e8;
+    color: #6b4e12;
+}
+
+.esl-status-note--error {
+    border-color: #f1c4bd;
+    background: #fdf0ee;
+    color: #7a2a1f;
+}
+
 .esl-status-note--warn::before { background: #e0a233; }
 .esl-status-note--error::before { background: #e0533f; }
 
