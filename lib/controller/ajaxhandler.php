@@ -68,6 +68,13 @@ class AjaxHandler extends Controller
                     new HttpMethod([HttpMethod::METHOD_POST]),
                 ],
             ],
+            'searchStockLocation' => [
+                'prefilters' => [
+                    new Authentication(),
+                    new Csrf(),
+                    new HttpMethod([HttpMethod::METHOD_POST]),
+                ],
+            ],
             'searchFreight' => [
                 'prefilters' => [
                     new Authentication(),
@@ -135,6 +142,27 @@ class AjaxHandler extends Controller
         }
 
         return $cities;
+    }
+
+    /** Поиск города или региона для зоны склада ("Наличие на складах" в настройках модуля,
+     * options.php eslStockStoresField) — по местоположениям Битрикса.
+     * @param string $query
+     * @return array|null
+     */
+    public function searchStockLocationAction($query = '')
+    {
+        global $APPLICATION;
+        if ($APPLICATION->GetGroupRight(Config::MODULE_ID) < 'W') {
+            $this->addError(new \Bitrix\Main\Error('Access denied'));
+            return null;
+        }
+
+        $query = trim((string)$query);
+        if ($query === '' || mb_strlen($query) > 100) {
+            return [];
+        }
+
+        return \Eshoplogistic\Delivery\Helpers\StoreStock::searchLocations($query);
     }
 
     public function searchFreightAction(string $service, string $query = ''): ?array

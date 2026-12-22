@@ -1665,3 +1665,64 @@ input[name="status-form"] {
 #unloading .esl-set-warning {
     color: #b45309;
 }
+
+/* Наличие на складах: склад -> города покупателей (eslStockStoresField, Helpers\StoreStock) */
+.esl-stockstores { display: flex; flex-direction: column; gap: 6px; }
+.esl-stockstores__row {
+    display: grid;
+    grid-template-columns: minmax(140px, 1fr) minmax(240px, 2fr);
+    align-items: start;
+    gap: 8px;
+    padding: 8px;
+    border: 1px solid var(--esl-border-soft);
+    border-radius: var(--esl-radius-sm);
+    background: var(--esl-bg-subtle);
+    font-size: 12px;
+    text-align: left;
+}
+.esl-stockstores__row--head {
+    padding-top: 0;
+    padding-bottom: 0;
+    border: none;
+    background: none;
+    color: var(--esl-text-faint);
+    font-weight: 600;
+}
+.esl-stockstores__name { font-weight: 600; color: var(--esl-text); }
+.esl-stockstores__address { display: block; font-weight: 400; color: var(--esl-text-faint); }
+.esl-stockstores__cell { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.esl-stockstores__zones { display: flex; flex-wrap: wrap; gap: 4px; }
+.esl-stockstores__empty { color: var(--esl-text-faint); }
+.esl-stockstores__zone {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 4px 2px 8px;
+    border: 1px solid var(--esl-border);
+    border-radius: 999px;
+    background: #fff;
+}
+.esl-stockstores__zone-remove {
+    border: none;
+    background: none;
+    padding: 0 4px;
+    cursor: pointer;
+    color: var(--esl-text-faint);
+    font-size: 14px;
+    line-height: 1;
+}
+.esl-stockstores__zone-remove:hover { color: var(--esl-text); }
+.esl-stockstores__search { position: relative; }
+#edit input.esl-stockstores__query { width: 100% !important; box-sizing: border-box; }
+.esl-stockstores__results { display: flex; flex-direction: column; }
+.esl-stockstores__result {
+    border: none;
+    border-bottom: 1px solid var(--esl-border-soft);
+    background: #fff;
+    padding: 6px 8px;
+    text-align: left;
+    cursor: pointer;
+    font-size: 12px;
+}
+.esl-stockstores__result:hover { background: var(--esl-accent-soft); }
+.esl-stockstores__message { padding: 6px 8px; color: var(--esl-text-faint); }

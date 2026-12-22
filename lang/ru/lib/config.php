@@ -45,6 +45,7 @@ $MESS["ESHOP_LOGISTIC_PROFILELIST_MAGNIT_TERMINAL"] = "Магнит Пост: д
 
 $MESS["ESHOP_LOGISTIC_DELIVERY_PRICE_ERROR"] = "Ошибка расчета стоимости доставки.";
 $MESS["ESHOP_LOGISTIC_DELIVERY_LOCATION_ERROR"] = "В данном населенном пункте отсутствует возможность доставки.";
+$MESS["ESHOP_LOGISTIC_DELIVERY_STOCK_ERROR"] = "Товаров из заказа нет на складе, который обслуживает ваш город.";
 $MESS["ESHOP_LOGISTIC_DELIVERY_DATA_ERROR"] = "Ошибка получения данных доставки.";
 
 $MESS["ESHOP_LOGISTIC_PROFILELIST_INTEGRAL_DOOR"] = "Интеграл, доставка курьером";

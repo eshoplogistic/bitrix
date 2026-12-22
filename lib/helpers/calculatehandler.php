@@ -325,6 +325,13 @@ class CalculateHandler
             $orderData['from'] = $senderCity['fias'];
         }
 
+        // Наличие на складе, обслуживающем город покупателя (StoreStock). На чекауте такие
+        // профили уже скрыты в isCompatible(), здесь — страховка для остальных путей расчёта.
+        if (!StoreStock::isOrderAvailable($order)) {
+            $result->addError(new \Bitrix\Main\Error($configClass->stockError));
+            return $result;
+        }
+
         $deliveriesListFrom = $sendPoint['services'];
         $from = $deliveriesListFrom[$service]['city_code'];
         $to = self::resolveDestination($locationCode, $addressFieldCityName, $service);

@@ -40,6 +40,7 @@ class Config
 	public $pvzBalloonLang;
 	public $priceError;
 	public $locationError;
+	public $stockError;
 	public $dataError;
 
 
@@ -130,6 +131,7 @@ class Config
 
 		$this->priceError = Loc::getMessage("ESHOP_LOGISTIC_DELIVERY_PRICE_ERROR");
 		$this->locationError = Loc::getMessage("ESHOP_LOGISTIC_DELIVERY_LOCATION_ERROR");
+		$this->stockError = Loc::getMessage("ESHOP_LOGISTIC_DELIVERY_STOCK_ERROR");
 		$this->dataError = Loc::getMessage("ESHOP_LOGISTIC_DELIVERY_DATA_ERROR");
 	}
 

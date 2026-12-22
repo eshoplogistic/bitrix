@@ -386,7 +386,9 @@ var ESL_VISIBILITY_RULES = [
     // Ключ widget (и ключи для доп. сайтов) нужен только корзинному виджету.
     // Блок доп. сайтов — 'note' без единого name (widget_key_site[<SITE_ID>]),
     // поэтому адресуется классом обёртки (см. eslWidgetKeySitesField в options.php).
-    { controller: 'frame_lib', values: ['1'], targets: ['widget_key', '.esl-sitekeys-wrap'] }
+    { controller: 'frame_lib', values: ['1'], targets: ['widget_key', '.esl-sitekeys-wrap'] },
+    // Наличие на складах (Helpers\StoreStock): параметры нужны только при включённой проверке.
+    { controller: 'stock_check', values: ['1'], targets: ['stock_check_mode', 'stock_check_reserve', '.esl-stockstores-wrap'] }
 ];
 
 function eslApplyCarrierVisibility(table) {
@@ -1118,6 +1120,221 @@ function eslSenderCitiesInit() {
 }
 
 BX.ready(eslSenderCitiesInit);
+
+// ---------- Наличие на складах: склад -> города покупателей (options.php, eslStockStoresField) ----------
+// Выбор хранится JSON-объектом {ID склада: [коды местоположений]} в скрытом поле
+// stock_store_locations. Подписи выбранных зон приходят в data-stores, найденные — из поиска.
+
+var eslStockStoresLabels = {};
+
+function eslStockStoresGetMap() {
+    var input = document.getElementById('esl-stockstores-input');
+    if (!input) return {};
+    try {
+        var map = JSON.parse(input.value || '{}');
+        return map && typeof map === 'object' && !Array.isArray(map) ? map : {};
+    } catch (e) {
+        return {};
+    }
+}
+
+function eslStockStoresSetMap(map) {
+    var input = document.getElementById('esl-stockstores-input');
+    if (input) input.value = JSON.stringify(map);
+    eslStockWarningUpdate();
+}
+
+function eslStockStoresSetZones(storeId, codes) {
+    var map = eslStockStoresGetMap();
+    map[storeId] = codes;
+    eslStockStoresSetMap(map);
+}
+
+function eslStockStoresRenderZones(box, storeId) {
+    var codes = eslStockStoresGetMap()[storeId] || [];
+    box.innerHTML = '';
+    if (!codes.length) {
+        var empty = document.createElement('span');
+        empty.className = 'esl-stockstores__empty';
+        empty.textContent = BX.message('ESHOP_LOGISTIC_SETTINGS_STOCK_ZONES_EMPTY');
+        box.appendChild(empty);
+        return;
+    }
+    codes.forEach(function (code) {
+        var chip = document.createElement('span');
+        chip.className = 'esl-stockstores__zone';
+        chip.appendChild(document.createTextNode(eslStockStoresLabels[code] || code));
+        var remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'esl-stockstores__zone-remove';
+        remove.title = BX.message('ESHOP_LOGISTIC_SETTINGS_DIM_REMOVE_TITLE');
+        remove.textContent = '×';
+        remove.addEventListener('click', function () {
+            var current = eslStockStoresGetMap()[storeId] || [];
+            eslStockStoresSetZones(storeId, current.filter(function (c) { return c !== code; }));
+            eslStockStoresRenderZones(box, storeId);
+        });
+        chip.appendChild(remove);
+        box.appendChild(chip);
+    });
+}
+
+function eslStockStoresSearchBox(zonesBox, storeId) {
+    var wrap = document.createElement('div');
+    wrap.className = 'esl-stockstores__search';
+    var input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'esl-stockstores__query';
+    input.placeholder = BX.message('ESHOP_LOGISTIC_SETTINGS_STOCK_ZONE_PLACEHOLDER');
+    var results = document.createElement('div');
+    results.className = 'esl-stockstores__results';
+    wrap.appendChild(input);
+    wrap.appendChild(results);
+
+    var timer = null;
+    var requestId = 0;
+    var showMessage = function (text) {
+        results.innerHTML = '';
+        var message = document.createElement('div');
+        message.className = 'esl-stockstores__message';
+        message.textContent = text;
+        results.appendChild(message);
+    };
+    var search = function () {
+        var query = input.value.trim();
+        if (query.length < 2) {
+            results.innerHTML = '';
+            return;
+        }
+        var current = ++requestId;
+        showMessage(BX.message('ESHOP_LOGISTIC_SETTINGS_STOCK_ZONE_SEARCHING'));
+        BX.ajax.runAction('eshoplogistic:delivery.api.AjaxHandler.searchStockLocation', {
+            data: { query: query }
+        }).then(function (response) {
+            if (current !== requestId) return;
+            var found = Array.isArray(response.data) ? response.data : [];
+            if (!found.length) {
+                showMessage(BX.message('ESHOP_LOGISTIC_SETTINGS_STOCK_ZONE_NOT_FOUND'));
+                return;
+            }
+            results.innerHTML = '';
+            found.forEach(function (location) {
+                var item = document.createElement('button');
+                item.type = 'button';
+                item.className = 'esl-stockstores__result';
+                item.textContent = location.label;
+                item.addEventListener('click', function () {
+                    eslStockStoresLabels[location.code] = location.label;
+                    var codes = eslStockStoresGetMap()[storeId] || [];
+                    if (codes.indexOf(location.code) === -1) {
+                        eslStockStoresSetZones(storeId, codes.concat([location.code]));
+                        eslStockStoresRenderZones(zonesBox, storeId);
+                    }
+                    results.innerHTML = '';
+                    input.value = '';
+                });
+                results.appendChild(item);
+            });
+        }, function (response) {
+            if (current !== requestId) return;
+            var message = (response && response.errors && response.errors[0] && response.errors[0].message)
+                ? response.errors[0].message
+                : BX.message('ESHOP_LOGISTIC_SETTINGS_STOCK_ZONE_ERROR');
+            showMessage(message);
+        });
+    };
+    input.addEventListener('input', function () {
+        clearTimeout(timer);
+        timer = setTimeout(search, 300);
+    });
+    // Enter в поле поиска не должен отправлять всю форму настроек.
+    input.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            clearTimeout(timer);
+            search();
+        }
+    });
+
+    return wrap;
+}
+
+function eslStockStoresRender() {
+    var root = document.getElementById('esl-stockstores-root');
+    if (!root) return;
+
+    var stores;
+    try {
+        stores = JSON.parse(root.dataset.stores || '[]');
+    } catch (e) {
+        stores = [];
+    }
+    root.innerHTML = '';
+
+    var head = document.createElement('div');
+    head.className = 'esl-stockstores__row esl-stockstores__row--head';
+    [BX.message('ESHOP_LOGISTIC_SETTINGS_STOCK_STORE'), BX.message('ESHOP_LOGISTIC_SETTINGS_STOCK_ZONES')].forEach(function (text) {
+        var cell = document.createElement('span');
+        cell.textContent = text;
+        head.appendChild(cell);
+    });
+    root.appendChild(head);
+
+    stores.forEach(function (store) {
+        var storeId = String(store.id);
+        (store.zones || []).forEach(function (zone) { eslStockStoresLabels[zone.code] = zone.label; });
+
+        var row = document.createElement('div');
+        row.className = 'esl-stockstores__row';
+
+        var name = document.createElement('span');
+        name.className = 'esl-stockstores__name';
+        name.textContent = store.title;
+        if (store.address && store.address !== store.title) {
+            var address = document.createElement('span');
+            address.className = 'esl-stockstores__address';
+            address.textContent = store.address;
+            name.appendChild(address);
+        }
+        row.appendChild(name);
+
+        var cell = document.createElement('div');
+        cell.className = 'esl-stockstores__cell';
+        var zones = document.createElement('div');
+        zones.className = 'esl-stockstores__zones';
+        cell.appendChild(zones);
+        cell.appendChild(eslStockStoresSearchBox(zones, storeId));
+        row.appendChild(cell);
+
+        root.appendChild(row);
+        eslStockStoresRenderZones(zones, storeId);
+    });
+
+    eslStockWarningUpdate();
+}
+
+// Предупреждение под таблицей складов: проверка включена, но ни у одного склада нет городов —
+// StoreStock никого не проверит.
+function eslStockWarningUpdate() {
+    var warning = document.querySelector('.esl-stock-warning');
+    var row = warning && warning.closest('tr');
+    if (!row) return;
+
+    var map = eslStockStoresGetMap();
+    var linked = Object.keys(map).some(function (key) { return Array.isArray(map[key]) && map[key].length > 0; });
+    var stockCheck = document.querySelector('[name="stock_check"][type="checkbox"]');
+    warning.textContent = BX.message('ESHOP_LOGISTIC_SETTINGS_STOCK_NOT_LINKED');
+    row.hidden = !(stockCheck && stockCheck.checked) || linked;
+}
+
+function eslStockStoresInit() {
+    eslStockStoresRender();
+    var stockCheck = document.querySelector('[name="stock_check"][type="checkbox"]');
+    if (stockCheck) stockCheck.addEventListener('change', eslStockWarningUpdate);
+    eslStockWarningUpdate();
+}
+
+BX.ready(eslStockStoresInit);
 
 // =============================================================================
 // Проверка полей страницы настроек в реальном времени (только на стороне браузера).

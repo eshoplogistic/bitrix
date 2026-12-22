@@ -77,7 +77,7 @@ class YandexDoor extends Sale\Delivery\Services\Base
 
     public function isCompatible(Sale\Shipment $shipment)
     {
-        return true;
+        return Helpers\StoreStock::isShipmentAvailable($shipment);
     }
 
     protected function getConfigStructure()

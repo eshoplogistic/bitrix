@@ -11,6 +11,7 @@ use Eshoplogistic\Delivery\Config;
 use Eshoplogistic\Delivery\Helpers\Dimensions;
 use Eshoplogistic\Delivery\Helpers\ExportFileds;
 use Eshoplogistic\Delivery\Helpers\SenderCities;
+use Eshoplogistic\Delivery\Helpers\StoreStock;
 
 global $APPLICATION;
 
@@ -90,6 +91,44 @@ function eslSenderCitiesField(): string
         . '</div>'
         . '<input type="hidden" id="esl-sendercities-input" name="sender_cities" value=\'' . $jsonValue . '\'>'
         . '</div></div></div>';
+}
+
+// "Наличие на складах" (Helpers\StoreStock): каждому складу каталога выбираются города или
+// регионы покупателей, которых он обслуживает. Таблицу и поиск рисует settings.js
+// (eslStockStores*), выбор собирается JSON {ID склада: [коды]} в скрытое поле
+// stock_store_locations (сохраняется ниже отдельно). Складу, который ещё ни разу не
+// настраивали, подсказывается город из его названия (StoreStock::guessLocation).
+function eslStockStoresField(array $storeList): string
+{
+    $saved = StoreStock::getStoreLocations();
+    $labels = StoreStock::getLocationLabels(array_merge(array(), ...array_values($saved ?: array(array()))));
+
+    $stores = array();
+    $value = array();
+    foreach ($storeList as $store) {
+        $zones = array();
+        if (array_key_exists($store['id'], $saved)) {
+            foreach ($saved[$store['id']] as $code) {
+                if (isset($labels[$code])) {
+                    $zones[] = array('code' => $code, 'label' => $labels[$code]);
+                }
+            }
+        } elseif ($guess = StoreStock::guessLocation($store['title'])) {
+            $zones[] = $guess;
+        }
+        $store['zones'] = $zones;
+        $stores[] = $store;
+        $value[$store['id']] = array_column($zones, 'code');
+    }
+
+    $jsonStores = htmlspecialcharsbx(\Bitrix\Main\Web\Json::encode($stores), ENT_QUOTES);
+    $jsonValue = htmlspecialcharsbx(\Bitrix\Main\Web\Json::encode((object)$value), ENT_QUOTES);
+
+    return '<div class="esl-dimpriority-wrap esl-stockstores-wrap">'
+        . '<div class="esl-dimpriority-wrap__label">' . htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_STOCK_STORES')) . eslHint(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_STOCK_STORES_HINT')) . '</div>'
+        . '<div class="esl-dimpriority-wrap__content"><div class="esl-stockstores" id="esl-stockstores-root" data-stores=\'' . $jsonStores . '\'></div>'
+        . '<input type="hidden" id="esl-stockstores-input" name="' . StoreStock::OPTION_STORE_LOCATIONS . '" value=\'' . $jsonValue . '\'>'
+        . '</div></div>';
 }
 
 // Доп. ключи виджета ESL для сайтов, кроме основного (мультисайтовость): виджет
@@ -866,6 +905,9 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
         $siteList[$site['LID']] = $site['NAME'] . ' (' . $site['SERVER_NAME'] . ')';
     }
 
+    // Склады каталога для "Наличия на складах" (Helpers\StoreStock)
+    $storeList = StoreStock::getStoreList();
+
     $aTabs = array(
 		array(
 			"DIV"       => "edit",
@@ -952,6 +994,36 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                 eslDimensionPriorityField(),
 				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_SENDER_CITIES")) . '</span>',
                 eslSenderCitiesField(),
+				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_STOCK")) . '</span>',
+                array(
+                    StoreStock::OPTION_ENABLED,
+                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_STOCK_CHECK") . eslHint(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_STOCK_CHECK_HINT")),
+                    "",
+                    array("checkbox")
+                ),
+                array(
+                    StoreStock::OPTION_MODE,
+                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_STOCK_MODE"),
+                    StoreStock::MODE_FULL,
+                    array("selectbox", array(
+                        StoreStock::MODE_FULL => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_STOCK_MODE_FULL"),
+                        StoreStock::MODE_ANY => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_STOCK_MODE_ANY"),
+                    ))
+                ),
+                array(
+                    StoreStock::OPTION_RESERVE,
+                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_STOCK_RESERVE") . eslHint(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_STOCK_RESERVE_HINT")),
+                    "",
+                    array("checkbox")
+                ),
+                $storeList
+                    ? eslStockStoresField($storeList)
+                    : array('note' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_STOCK_NO_STORES")),
+                // Проверка включена, а ни у одного склада нет городов: предупреждение показывает
+                // settings.js (eslStockWarningUpdate) по текущему состоянию формы.
+                $storeList
+                    ? array('note' => '<div class="esl-status-note esl-status-note--warn esl-stock-warning"></div>')
+                    : null,
 				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_DISPLAY")) . '</span>',
                 array(
                     "requary_pvz",
@@ -1182,6 +1254,18 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 				$senderCitiesRaw = is_array($decoded) ? $decoded : array();
 			}
 			SenderCities::saveList($senderCitiesRaw);
+
+		}
+
+		// Зоны складов для "Наличия на складах" (eslStockStoresField) — общий цикл их не видит.
+		if ($request["apply"] || $request["default"]) {
+			$storeLocationsRaw = array();
+			if ($request["apply"]) {
+				$posted = $request->getPost(StoreStock::OPTION_STORE_LOCATIONS);
+				$decoded = ($posted !== null && $posted !== '') ? json_decode($posted, true) : array();
+				$storeLocationsRaw = is_array($decoded) ? $decoded : array();
+			}
+			StoreStock::saveStoreLocations($storeLocationsRaw);
 		}
 
 		// Ключи виджета для доп. сайтов (мультисайтовость, см. eslWidgetKeySitesField) —
