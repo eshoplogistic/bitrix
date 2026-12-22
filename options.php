@@ -1192,6 +1192,13 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 		),
 	);
 
+	// Создаётся до обработки POST: конструктор читает tabControl_active_tab из запроса,
+	// и после сохранения редирект возвращает на ту же вкладку (ActiveTabParam).
+	$tabControl = new CAdminTabControl(
+		"tabControl",
+		$aTabs
+	);
+
 	if($request->isPost() && check_bitrix_sessid() && $LOG_ELEMUPD_RIGHT>="W"){
 
 		Cache::clearCache(true, $cacheDir);
@@ -1287,19 +1294,20 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 			}
 		}
 
-		LocalRedirect($APPLICATION->GetCurPage()."?mid=".$module_id."&lang=".LANG);
+		LocalRedirect($APPLICATION->GetCurPage()."?mid=".urlencode($module_id)."&lang=".urlencode(LANG)."&".$tabControl->ActiveTabParam()."&esl_saved=Y");
 	}
 
-
-	$tabControl = new CAdminTabControl(
-		"tabControl",
-		$aTabs
-	);
-
-	$tabControl->Begin();
+	if ($request->get('esl_saved') === 'Y') {
+		CAdminMessage::ShowNote(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SAVED"));
+		// Убираем флаг из адреса, чтобы сообщение не появлялось снова при обновлении страницы.
+		?><script>if (window.history && history.replaceState) { history.replaceState(null, '', location.href.replace(/([?&])esl_saved=Y(&|$)/, function (m, p1, p2) { return p2 ? p1 : ''; })); }</script><?
+	}
 	?>
 	<form action="<? echo(htmlspecialcharsbx($APPLICATION->GetCurPage())); ?>?mid=<? echo($module_id); ?>&lang=<? echo(htmlspecialcharsbx(LANG)); ?>" method="post">
 		<?
+		// Begin/End внутри формы: End() выводит скрытое поле tabControl_active_tab,
+		// без него в POST не приходит текущая вкладка.
+		$tabControl->Begin();
 		foreach($aTabs as $aTab){
 			if($aTab["DIV"] == 'edit') {
 
@@ -1413,12 +1421,10 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 		<input type="submit" name="apply" value="<? echo(Loc::GetMessage("ESHOP_LOGISTIC_OPTIONS_INPUT_APPLY")); ?>" class="adm-btn-save esl-settings-save" />
 		<?
 		echo(bitrix_sessid_post());
-		?>
 
+		$tabControl->End();
+		?>
 	</form>
-	<?
-	$tabControl->End();
-	?>
 <?endif;?>
 <script>
     function eslogClearCach(button)

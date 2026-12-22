@@ -29,6 +29,7 @@ $MESS["ESHOP_LOGISTIC_OPTIONS_PAYMENT_CASHLESS"] = "Вариант оплаты 
 $MESS["ESHOP_LOGISTIC_OPTIONS_PAYMENT_PREPAY"] = "Вариант оплаты \"Предоплата\"";
 $MESS["ESHOP_LOGISTIC_OPTIONS_PAYMENT_RECEIPT"] = "Вариант оплаты \"При получении\"";
 $MESS["ESHOP_LOGISTIC_OPTIONS_INPUT_APPLY"] = "Применить";
+$MESS["ESHOP_LOGISTIC_OPTIONS_SAVED"] = "Настройки сохранены";
 $MESS["ESHOP_LOGISTIC_OPTIONS_API_V2"] = "Включить новую версию API";
 $MESS["ESHOP_LOGISTIC_OPTIONS_PAYMENT_CHECK"] = "Отключить проверку способа оплаты";
 $MESS["ESHOP_LOGISTIC_OPTIONS_ADDRESS_REQUAR"] = "Поле для адреса доставки";
