@@ -94,11 +94,11 @@
         min-width: 0;
     }
 
-    #edit .esl-settings-card-row:has(:is(#esl-diagnostics-title, #esl-widget-title)) {
+    #edit .esl-settings-card-row:has(:is(#esl-diagnostics-title, #esl-widget-title, #esl-address-title, #esl-price-title)) {
         grid-column: auto;
     }
 
-    #edit .esl-settings-card-row:has(:is(#esl-diagnostics-title, #esl-widget-title)) .esl-card-fields > tbody {
+    #edit .esl-settings-card-row:has(:is(#esl-diagnostics-title, #esl-widget-title, #esl-address-title, #esl-price-title)) .esl-card-fields > tbody {
         grid-template-columns: minmax(0, 1fr);
         gap: 12px;
     }

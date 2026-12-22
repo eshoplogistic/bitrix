@@ -1038,24 +1038,32 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                 $storeList
                     ? array('note' => '<div class="esl-status-note esl-status-note--warn esl-stock-warning"></div>')
                     : null,
-				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_DISPLAY")) . '</span>',
-                array(
-                    "requary_pvz",
-                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_REQUARY_PVZ"),
-                    "",
-                    array("checkbox")
-                ),
+				'<span class="esl-section-heading" id="esl-address-title">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_ADDRESS")) . '</span>',
                 array(
                     "api_address_requar",
                     Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_ADDRESS_REQUAR") . eslHint(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_ADDRESS_REQUAR_HINT")),
                     '',
                     ['multiselectbox', $fieldsFeatures]
                 ),
+				'<span class="esl-section-heading" id="esl-price-title">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_PRICE")) . '</span>',
                 array(
-                    "chose_frame",
-                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_CHOSE_FRAME"),
+                    "price_hide",
+                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PRICE_HIDE"),
+                    "",
+                    array("checkbox")
+                ),
+                array(
+                    "price_empty",
+                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PRICE_EMPTY"),
                     "",
                     array("text")
+                ),
+				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_CHECKOUT_CHECKS")) . '</span>',
+                array(
+                    "requary_pvz",
+                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_REQUARY_PVZ"),
+                    "",
+                    array("checkbox")
                 ),
                 array(
                     "terminal_pvz",
@@ -1064,16 +1072,10 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                     array("text")
                 ),
                 array(
-                    "price_empty",
-                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PRICE_EMPTY"),
+                    "chose_frame",
+                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_CHOSE_FRAME"),
                     "",
                     array("text")
-                ),
-                array(
-                    "price_hide",
-                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PRICE_HIDE"),
-                    "",
-                    array("checkbox")
                 ),
 				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_PAYMENT")) . '</span>',
                 array(

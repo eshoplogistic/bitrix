@@ -60,7 +60,9 @@ $MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_DIAGNOSTICS"] = "Диагностика";
 $MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_WIDGET"] = "Корзинный виджет";
 $MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_PACKAGE"] = "Вес и габариты товаров";
 $MESS["ESHOP_LOGISTIC_OPTIONS_PACKAGE_DEFAULTS_NOTE"] = "Значения ниже подставляются, если у товара не заполнены вес или габариты.";
-$MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_DISPLAY"] = "Адрес, ПВЗ и отображение ошибок";
+$MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_ADDRESS"] = "Адрес покупателя";
+$MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_PRICE"] = "Стоимость доставки";
+$MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_CHECKOUT_CHECKS"] = "Проверки при оформлении заказа";
 $MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_PAYMENT"] = "Способы оплаты";
 
 $MESS["ESHOP_LOGISTIC_OPTIONS_EXPAND_ALL"] = "Развернуть всё";
