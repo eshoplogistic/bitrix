@@ -190,6 +190,8 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 
 	Loc::loadMessages(__FILE__);
 	Loc::loadMessages($_SERVER['DOCUMENT_ROOT'] . '/bitrix/modules/eshoplogistic.delivery/lib/helpers/exportfileds.php');
+	// Стандартные тексты ошибок оформления заказа — подсказкой в полях chose_frame/terminal_pvz.
+	Loc::loadMessages($_SERVER['DOCUMENT_ROOT'] . '/bitrix/modules/eshoplogistic.delivery/lib/event/componentorder.php');
 	Loader::includeModule($module_id);
 	Loader::includeModule('sale');
 
@@ -1411,6 +1413,21 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 		$tabControl->End();
 		?>
 	</form>
+	<script>
+		// Пустое поле = стандартный текст ошибки (см. Event\ComponentOrder) — показываем его подсказкой.
+		BX.ready(function () {
+			var placeholders = <?= \Bitrix\Main\Web\Json::encode(array(
+				'chose_frame' => Loc::getMessage('ESHOP_LOGISTIC_CHOSE_FRAME_EMPTY'),
+				'terminal_pvz' => Loc::getMessage('ESHOP_LOGISTIC_TERMINAL_PVZ_FIELD_EMPTY'),
+			)) ?>;
+			Object.keys(placeholders).forEach(function (name) {
+				var input = document.querySelector('input[name="' + name + '"]');
+				if (input) {
+					input.placeholder = placeholders[name];
+				}
+			});
+		});
+	</script>
 <?endif;?>
 <script>
     function eslogClearCach(button)
