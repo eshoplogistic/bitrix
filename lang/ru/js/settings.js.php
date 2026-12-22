@@ -53,3 +53,4 @@ $MESS["ESHOP_LOGISTIC_SETTINGS_STOCK_ZONE_SEARCHING"] = "Поиск...";
 $MESS["ESHOP_LOGISTIC_SETTINGS_STOCK_ZONE_NOT_FOUND"] = "Ничего не найдено";
 $MESS["ESHOP_LOGISTIC_SETTINGS_STOCK_ZONE_ERROR"] = "Не удалось выполнить поиск";
 $MESS["ESHOP_LOGISTIC_SETTINGS_STOCK_NOT_LINKED"] = "Проверка наличия включена, но ни у одного склада не выбраны города покупателей - фильтр не работает.";
+$MESS["ESHOP_LOGISTIC_SETTINGS_DIM_DEFAULT_EMPTY"] = "не задано";

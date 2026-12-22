@@ -847,6 +847,14 @@ window.eslDimAdd = function (axis, source, code, name) {
 };
 
 function eslDimInit() {
+    // Габариты по умолчанию: 0 и пусто — одно и то же ("не задано"). Ранее сохранённый
+    // ноль показываем пустым полем с подсказкой, при сохранении он и запишется пустым.
+    ['width_default', 'height_default', 'length_default'].forEach(function (name) {
+        var input = document.querySelector('input[name="' + name + '"]');
+        if (!input) return;
+        if (/^\s*0*\s*$/.test(input.value)) input.value = '';
+        input.placeholder = BX.message('ESHOP_LOGISTIC_SETTINGS_DIM_DEFAULT_EMPTY');
+    });
     if (!document.getElementById('esl-dimpriority-root')) return;
     ESL_DIM_AXES.forEach(function (axis) {
         eslDimRenderAxis(axis);

@@ -58,7 +58,8 @@ $MESS["ESHOP_LOGISTIC_OPTIONS_PRICE_HIDE"] = "Скрыть стоимость д
 $MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_ACCESS"] = "Доступ и авторизация";
 $MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_DIAGNOSTICS"] = "Диагностика";
 $MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_WIDGET"] = "Корзинный виджет";
-$MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_PACKAGE"] = "Габариты и вес по умолчанию";
+$MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_PACKAGE"] = "Вес и габариты товаров";
+$MESS["ESHOP_LOGISTIC_OPTIONS_PACKAGE_DEFAULTS_NOTE"] = "Значения ниже подставляются, если у товара не заполнены вес или габариты.";
 $MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_DISPLAY"] = "Адрес, ПВЗ и отображение ошибок";
 $MESS["ESHOP_LOGISTIC_OPTIONS_SECTION_PAYMENT"] = "Способы оплаты";
 

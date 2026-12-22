@@ -976,6 +976,12 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                 // одном сайте отдельные ключи ни к чему).
                 count($siteList) > 1 ? array('note' => eslWidgetKeySitesField($siteList, $module_id)) : null,
 				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_PACKAGE")) . '</span>',
+                // Сначала откуда брать габариты, затем запасные значения — в том же
+                // порядке, в каком модуль их применяет.
+                eslDimensionPriorityField(),
+                array(
+                    'note' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PACKAGE_DEFAULTS_NOTE")
+                ),
                 array(
                     "weight_default",
                     Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_WEIGHT_DEFAULT"),
@@ -985,23 +991,21 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                 array(
                     "width_default",
                     Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_WIDTH_DEFAULT"),
-                    "0",
+                    "",
                     array("text")
                 ),
                 array(
                     "height_default",
                     Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_HEIGHT_DEFAULT"),
-                    "0",
+                    "",
                     array("text")
                 ),
                 array(
                     "length_default",
                     Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_LENGTH_DEFAULT"),
-                    "0",
+                    "",
                     array("text")
                 ),
-                // Render these blocks as full-width rows with their own labels and tooltips.
-                eslDimensionPriorityField(),
 				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_SENDER_CITIES")) . '</span>',
                 eslSenderCitiesField(),
 				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_STOCK")) . '</span>',
@@ -1223,6 +1227,12 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 					continue;
 				}
 				$optionValue = $request->getPost($arOption[0]);
+				// Габарит 0 означает "не задано" — храним пустым, чтобы поле не показывало
+				// ноль, будто это настоящий размер.
+				if (in_array($arOption[0], array('width_default', 'height_default', 'length_default'), true)
+					&& is_string($optionValue) && preg_match('/^\s*0*\s*$/', $optionValue)) {
+					$optionValue = '';
+				}
 				Option::set($module_id, $arOption[0], is_array($optionValue) ? implode(",", $optionValue) : (string)$optionValue);
 			}
 		}
