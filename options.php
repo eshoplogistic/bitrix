@@ -975,6 +975,48 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                 // null — пропускается __AdmSettingsDrawRow без вывода строки (при
                 // одном сайте отдельные ключи ни к чему).
                 count($siteList) > 1 ? array('note' => eslWidgetKeySitesField($siteList, $module_id)) : null,
+                // Сопоставление оплат влияет на расчёт доставки — сразу после доступа,
+                // а не в конце длинной страницы.
+				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_PAYMENT")) . '</span>',
+                array(
+                    "api_payment_check",
+                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PAYMENT_CHECK"),
+                    "",
+                    array("checkbox")
+                ),
+                array(
+                    'note' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PAYMENT_DESCRIPTION")
+                ),
+				array(
+					"api_payment_card",
+					Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PAYMENT_CARD"),
+                    '',
+					['multiselectbox', $paySystemList]
+				),
+				array(
+					"api_payment_cache",
+					Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PAYMENT_CACHE"),
+                    '',
+					['multiselectbox', $paySystemList]
+				),
+				array(
+					"api_payment_cashless",
+					Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PAYMENT_CASHLESS"),
+                    '',
+					['multiselectbox', $paySystemList]
+				),
+				array(
+					"api_payment_prepay",
+					Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PAYMENT_PREPAY"),
+                    '',
+					['multiselectbox', $paySystemList]
+				),
+                array(
+                    "api_payment_upon_receipt",
+                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PAYMENT_RECEIPT"),
+                    '',
+                    ['multiselectbox', $paySystemList]
+                ),
 				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_PACKAGE")) . '</span>',
                 // Сначала откуда брать габариты, затем запасные значения — в том же
                 // порядке, в каком модуль их применяет.
@@ -1076,46 +1118,6 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                     Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_CHOSE_FRAME"),
                     "",
                     array("text")
-                ),
-				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_PAYMENT")) . '</span>',
-                array(
-                    "api_payment_check",
-                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PAYMENT_CHECK"),
-                    "",
-                    array("checkbox")
-                ),
-                array(
-                    'note' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PAYMENT_DESCRIPTION")
-                ),
-				array(
-					"api_payment_card",
-					Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PAYMENT_CARD"),
-                    '',
-					['multiselectbox', $paySystemList]
-				),
-				array(
-					"api_payment_cache",
-					Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PAYMENT_CACHE"),
-                    '',
-					['multiselectbox', $paySystemList]
-				),
-				array(
-					"api_payment_cashless",
-					Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PAYMENT_CASHLESS"),
-                    '',
-					['multiselectbox', $paySystemList]
-				),
-				array(
-					"api_payment_prepay",
-					Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PAYMENT_PREPAY"),
-                    '',
-					['multiselectbox', $paySystemList]
-				),
-                array(
-                    "api_payment_upon_receipt",
-                    Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_PAYMENT_RECEIPT"),
-                    '',
-                    ['multiselectbox', $paySystemList]
                 ),
 			),
 		),
