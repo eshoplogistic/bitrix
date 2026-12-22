@@ -88,7 +88,14 @@ class AjaxHandler extends Controller
                     new Csrf(),
                     new HttpMethod([HttpMethod::METHOD_POST]),
                 ],
-            ]
+            ],
+            'autoExportRetry' => [
+                'prefilters' => [
+                    new Authentication(),
+                    new Csrf(),
+                    new HttpMethod([HttpMethod::METHOD_POST]),
+                ],
+            ],
         ];
     }
 
@@ -613,4 +620,24 @@ class AjaxHandler extends Controller
         return ['success' => true, 'message' => $result['http_status_message'] ?? 'OK'];
     }
 
+    /** "Повторить автовыгрузку" в блоке "Выгрузка в ТК" заказа (Unloading::orderInfoBlockShow)
+     * @param int $orderId
+     * @return array|null
+     */
+    public function autoExportRetryAction($orderId = 0)
+    {
+        global $APPLICATION;
+
+        if ($APPLICATION->GetGroupRight('sale') !== 'W') {
+            $this->addError(new \Bitrix\Main\Error('Access denied'));
+            return null;
+        }
+        $orderId = (int)$orderId;
+        if ($orderId <= 0 || !\Bitrix\Sale\Order::load($orderId)) {
+            $this->addError(new \Bitrix\Main\Error('Bad request'));
+            return null;
+        }
+
+        return ['success' => \Eshoplogistic\Delivery\Agent\AutoExportHandler::enqueue($orderId, true)];
+    }
 }

@@ -2,6 +2,9 @@
 // (assets/js/script.js: displayForm/displayFormInitVisible). Контроллер (select/
 // чекбокс) хранит значение, при совпадении с которым перечисленные поля показываются,
 // иначе скрываются. Поля адресуются по name (как в остальном модуле).
+// Копия правил (и eslUnloadingApplyPecomDocuments/ApplyBaikalReceiver) для автовыгрузки -
+// ExportDataBuilder::VISIBILITY_RULES / applyVisibility() (lib/helpers/exportdatabuilder.php),
+// правьте оба места. Проверка полей (eslUnlCheckField) повторена в Helpers\ExportValidator.
 var ESL_UNLOADING_VISIBILITY_RULES = [
     // "Курьер" (door) — доставка по адресу, код/адрес ПВЗ не нужны;
     // "Пункт выдачи" (terminal) — нужен код и адрес терминала/ПВЗ.

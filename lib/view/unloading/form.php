@@ -5,15 +5,9 @@ use Bitrix\Main,
     Bitrix\Main\Loader,
     Eshoplogistic\Delivery\Event\Unloading,
     Eshoplogistic\Delivery\Helpers\Table,
-    Eshoplogistic\Delivery\Config,
-    Eshoplogistic\Delivery\Helpers\ShippingHelper;
+    Eshoplogistic\Delivery\Config;
 use Bitrix\Main\Config\Option;
-use Eshoplogistic\Delivery\Api\Site;
-use Eshoplogistic\Delivery\Helpers\ExportFileds;
-use Eshoplogistic\Delivery\Api\Additional;
-use Eshoplogistic\Delivery\Helpers\AddressParser;
-use Eshoplogistic\Delivery\Helpers\LocationHandler;
-use Eshoplogistic\Delivery\Helpers\SenderCities;
+use Eshoplogistic\Delivery\Helpers\ExportDataBuilder;
 
 require_once($_SERVER["DOCUMENT_ROOT"] . "/bitrix/modules/main/include/prolog_admin_before.php");
 
@@ -35,7 +29,7 @@ function eslFieldLabel(array $explodeKey, string $name): string
 // «Данные отправителя», остальные — на вкладке «Данные получателя».
 function eslIsSenderGroup(string $group): bool
 {
-    return $group === 'sender' || strpos($group, 'sender[') === 0 || strpos($group, 'delivery[location_from') === 0;
+    return in_array(ExportDataBuilder::groupSection($group), ['sender', 'location_from'], true);
 }
 
 // Строка-заголовок карточки: в install/js/admin.js (eslUnloadingBuildCards) из неё
@@ -142,259 +136,35 @@ if ($ID <= 0) {
 $message = null;
 $bVarsFromForm = false;
 
-$order = Sale\Order::load($ID);
-if (!$order) {
-    $APPLICATION->AuthForm(GetMessage("ACCESS_DENIED"));
-}
-$basket = $order->getBasket();
-$basketItems = $basket->getBasketItems();
-$orderItems = [];
-$orderData = CSaleOrder::GetByID($ID);
-$propertyCollection = $order->getPropertyCollection();
-$shipmentCollection = $order->getShipmentCollection()->getNotSystemItems();
-
-
-foreach ($basket as $item) {
-    // getWeight()/DIMENSIONS могут вернуть числовую строку вида "0.00" — она не empty(),
-    // поэтому сравниваем как числа, а не через empty()/приведение к bool.
-    $weight = (float)$item->getWeight();
-    $dimensionsField = $item->getField('DIMENSIONS');
-    $dimensions = $dimensionsField ? unserialize($dimensionsField, ['allowed_classes' => false]) : [];
-    $width = (float)($dimensions['WIDTH'] ?? 0);
-    $length = (float)($dimensions['LENGTH'] ?? 0);
-    $height = (float)($dimensions['HEIGHT'] ?? 0);
-
-    // Вес/габариты в корзине заказа — это снимок на момент добавления товара в
-    // корзину. Если на карточке товара их выставили/изменили позже, в уже
-    // оформленном заказе они остаются пустыми — подтягиваем актуальные значения
-    // с карточки товара.
-    if ($weight <= 0 || $width <= 0 || $length <= 0 || $height <= 0) {
-        $catalogProduct = \CCatalogProduct::GetByID($item->getProductId());
-        if ($catalogProduct) {
-            if ($weight <= 0) {
-                $weight = (float)$catalogProduct['WEIGHT'];
-            }
-            if ($width <= 0) {
-                $width = (float)$catalogProduct['WIDTH'];
-            }
-            if ($length <= 0) {
-                $length = (float)$catalogProduct['LENGTH'];
-            }
-            if ($height <= 0) {
-                $height = (float)$catalogProduct['HEIGHT'];
-            }
-        }
+// Все значения по умолчанию (из заказа и настроек модуля) считает Helpers\ExportDataBuilder -
+// тот же класс собирает данные для автовыгрузки, поэтому форма и автовыгрузка не расходятся.
+// Меняете поля формы ниже - поменяйте и ExportDataBuilder::toFormFields().
+$builder = ExportDataBuilder::create($ID);
+if (!$builder) {
+    if (!Sale\Order::load($ID)) {
+        $APPLICATION->AuthForm(GetMessage("ACCESS_DENIED"));
     }
-
-    $orderItems[] = [
-        "product_id" => $item->getProductId(),
-        "name" => $item->getField('NAME'),
-        "quantity" => $item->getQuantity(),
-        "price" => $item->getPrice(),
-        "weight" => $weight > 0 ? $weight / 1000 : 1,
-        "width" => $width > 0 ? $width / 10 : 0,
-        "length" => $length > 0 ? $length / 10 : 0,
-        "height" => $height > 0 ? $height / 10 : 0,
-    ];
-}
-
-foreach ($shipmentCollection as $shipment) {
-    $orderShipping = [
-        'id' => $shipment->getField('DELIVERY_ID'),
-        'name' => $orderData['DELIVERY_ID'],
-        'title' => $shipment->getField('DELIVERY_NAME'),
-        'total' => $shipment->getField('BASE_PRICE_DELIVERY'),
-        'tax' => $shipment->getField('DISCOUNT_PRICE'),
-    ];
-}
-
-$checkDelivery = stripos($orderData['DELIVERY_ID'], Config::DELIVERY_CODE);
-if ($checkDelivery === false) {
+    // Доставка заказа не от eShopLogistic
     return false;
 }
 
-$propertyAddress = '';
-$propertyAddressPVZ = '';
-$propertyCodeValue = [];
-foreach ($propertyCollection as $propertyItem) {
-    $propertyCode = $propertyItem->getField("CODE");
-    if ($propertyCode == 'ADDRESS') {
-        $propertyAddress = $propertyItem->getValue();
-    }
-    if ($propertyCode == 'ESHOPLOGISTIC_PVZ') {
-        $propertyAddressPVZ = $propertyItem->getValue();
-    }
-    if ($propertyCode == 'ESHOPLOGISTIC_SHIPPING_METHODS') {
-        $shippingMethods = $propertyItem->getValue();
-        if ($shippingMethods) {
-            $shippingMethods = json_decode($shippingMethods, true);
-        }
-    }
-    $propertyCodeValue[$propertyCode] = $propertyItem->getValue();
-}
-
-// Dostavista считает доставку по адресу из своего поля на чекауте (ESHOPLOGISTIC_FULL_ADDRESS),
-// он и должен уйти в ТК - свойства "Адрес доставки" на сайте может не быть или там другой адрес.
-$fullAddress = trim((string)($propertyCodeValue['ESHOPLOGISTIC_FULL_ADDRESS'] ?? ''));
-if ($fullAddress !== '') {
-    $propertyAddress = $fullAddress;
-    $propertyCodeValue['ADDRESS'] = $fullAddress;
-}
-
-$propertyCodeValue['FIO'] = $propertyCodeValue['name'] ?? $propertyCodeValue['FIO'];
-$propertyCodeValue['PHONE'] = $propertyCodeValue['phone'] ?? $propertyCodeValue['PHONE'];
-$propertyCodeValue['EMAIL'] = $propertyCodeValue['email'] ?? $propertyCodeValue['EMAIL'];
-
-$shippingHelper = new ShippingHelper();
-$typeMethodTitle = $shippingHelper->getTypeMethod($orderShipping['name']);
-$nameCurrectDelivery = $shippingHelper->getSlugMethod($orderShipping['name']);
-
-$typeMethod = [
-    'name' => $nameCurrectDelivery,
-    'type' => $typeMethodTitle,
-];
-
-// region_to сохраняется в ESHOPLOGISTIC_SHIPPING_METHODS только если заказ прошёл расчёт
-// доставки на чекауте (calculatehandler.php). Для заказов без такого расчёта (например,
-// оформленных вручную в админке) региона там нет - резолвим его по городу заказа через тот
-// же API (locality/search), что и при расчёте.
-$regionTo = (string)($shippingMethods['region_to'] ?? '');
-if ($regionTo === '' && (string)($propertyCodeValue['CITY'] ?? '') !== '') {
-    $resolvedCity = LocationHandler::resolveCityFromText((string)$propertyCodeValue['CITY']);
-    $regionTo = (string)($resolvedCity['parsedCity']['region'] ?? '');
-}
-
-// В заказе адрес хранится одной строкой (покупатель пишет улицу/дом/квартиру как придётся
-// на чекауте) - для ПВЗ дом/квартира не нужны, поэтому разбираем строку только для доставки
-// курьером. Полю "Улица" в форме оставляем разобранную улицу, а не всю строку целиком.
-$parsedAddress = ['street' => '', 'building' => '', 'room' => ''];
-if ($typeMethod['type'] === 'door' && $propertyAddress !== '') {
-    $parsedAddress = AddressParser::parse(
-        (string)$propertyAddress,
-        '',
-        (string)($propertyCodeValue['CITY'] ?? ''),
-        $regionTo
-    );
-}
-
-// Значения по умолчанию из настроек ТК (options.php, раздел "Настройки транспортных компаний").
-$paymentTypeDefault = Option::get(Config::MODULE_ID, 'payment_type-' . $typeMethod['name']);
-$pickupDefault = Config::isCarrierFeatureEnabled('pickup_terminal', $typeMethod['name'])
-    ? Option::get(Config::MODULE_ID, 'type_delivery_from_tk-' . $typeMethod['name'])
-    : null;
-
-// Данные отправителя по умолчанию — из настроек модуля. Если у заказа свой
-// город-отправитель (Helpers\SenderCities) и он не совпадает с городом из настроек, адрес
-// и терминал отправки из настроек относятся к другому складу: подставляем город и регион
-// профиля, а улицу/дом/офис и терминал оставляем пустыми — их заполняет менеджер.
-$senderDefaults = [
-    'region' => (string)Option::get(Config::MODULE_ID, 'sender-region'),
-    'city' => (string)Option::get(Config::MODULE_ID, 'sender-city'),
-    'street' => (string)Option::get(Config::MODULE_ID, 'sender-street'),
-    'house' => (string)Option::get(Config::MODULE_ID, 'sender-house'),
-    'room' => (string)Option::get(Config::MODULE_ID, 'sender-room'),
-    'terminal' => Config::isCarrierFeatureEnabled('pickup_terminal', $typeMethod['name'])
-        ? (string)Option::get(Config::MODULE_ID, 'sender-terminal-' . $typeMethod['name'])
-        : '',
-];
-// В режиме виджета город отправки выбирает покупатель — он сохранён в
-// ESHOPLOGISTIC_SHIPPING_METHODS.sender_fias (пусто — город из ЛК) и главнее параметра профиля.
-$profileSenderCity = is_array($shippingMethods ?? null) && array_key_exists('sender_fias', $shippingMethods)
-    ? SenderCities::getByFias((string)$shippingMethods['sender_fias'])
-    : SenderCities::getByDeliveryId($orderShipping['id'] ?? 0);
-if ($profileSenderCity && mb_strtolower(trim($senderDefaults['city'])) !== mb_strtolower($profileSenderCity['name'])) {
-    $senderDefaults = [
-        'region' => $profileSenderCity['region'],
-        'city' => $profileSenderCity['name'],
-        'street' => '',
-        'house' => '',
-        'room' => '',
-        'terminal' => '',
-    ];
-} else {
-    $profileSenderCity = null;
-}
-
-$cutAddressShipping = [
-    'terminal' => '',
-    'terminal_address' => '',
-];
-if ($typeMethod['type'] === 'door') {
-    $addressShipping['terminal_address'] = $propertyAddress;
-    $addressShipping['terminal_code'] = explode(',', $propertyAddressPVZ)[0];
-}
-
-if ($typeMethod['type'] === 'terminal') {
-    // ESHOPLOGISTIC_PVZ хранится как "код, адрес" (см. script.js: e.dataset.code+', '+pvzTitle) -
-    // код нужен отдельно для terminal_code, в адрес его дублировать не нужно.
-    $pvzParts = explode(',', $propertyAddressPVZ, 2);
-    $addressShipping['terminal_code'] = trim($pvzParts[0] ?? '');
-    $addressShipping['terminal_address'] = trim($pvzParts[1] ?? '');
-}
-$additional = [
-    'service' => mb_strtolower($typeMethod['name']),
-    'detail' => true,
-];
-
-$methodDelivery = new ExportFileds();
-$fieldDelivery = $methodDelivery->exportFields(mb_strtolower($typeMethod['name']), $shippingMethods, (string)$typeMethod['type']);
-
-$exportFields = new Additional();
-$additionalFields = $exportFields->sendExport($additional);
-
-if ($typeMethod['name'] === 'dpd') {
-    $fieldDelivery['receiver']['email||text||' . GetMessage('ADDFIELDS_EMAIL_RECEIVER')] = $propertyCodeValue['EMAIL'] ?? '';
-}
-
-// ПЭК: наименование компании получателя — из свойства заказа; есть компания — по умолчанию
-// получатель юрлицо, иначе физлицо (как в WP 3.2.06).
-if ($typeMethod['name'] === 'pecom') {
-    $receiverCompany = trim((string)($propertyCodeValue['COMPANY'] ?? ''));
-    foreach ($fieldDelivery['receiver'] ?? [] as $key => $value) {
-        if (strpos($key, 'company||') === 0) {
-            $fieldDelivery['receiver'][$key] = $receiverCompany;
-        }
-    }
-    foreach ($fieldDelivery['receiver[identity]'] ?? [] as $key => $value) {
-        if (strpos($key, 'type||') === 0 && is_array($value)) {
-            $default = $receiverCompany !== '' ? '1' : '3';
-            $fieldDelivery['receiver[identity]'][$key] = isset($value[$default]) ? [$default => $value[$default]] + $value : $value;
-        }
-    }
-}
-
-// Почта России: индекс адреса доставки по умолчанию — из индекса заказа (как в WP 3.2.15).
-if ($typeMethod['name'] === 'postrf' && isset($fieldDelivery['delivery[location_to][address]'])) {
-    $zipProperty = $propertyCollection->getDeliveryLocationZip();
-    $zip = $zipProperty ? trim((string)$zipProperty->getValue()) : '';
-    foreach ($fieldDelivery['delivery[location_to][address]'] as $key => $value) {
-        if (strpos($key, 'index||') === 0 && $value === '') {
-            $fieldDelivery['delivery[location_to][address]'][$key] = $zip;
-        }
-    }
-}
+$order = $builder->getOrder();
+$orderData = $builder->getOrderData();
+$orderItems = $builder->getOrderItems();
+$propertyCodeValue = $builder->getProperties();
+$typeMethod = $builder->getTypeMethod();
+$regionTo = $builder->getRegionTo();
+$parsedAddress = $builder->getParsedAddress();
+$addressShipping = $builder->getAddressShipping();
+$senderDefaults = $builder->getSenderDefaults();
+$profileSenderCity = $builder->getProfileSenderCity();
+$fieldDelivery = $builder->getFieldDelivery();
+$additionalFields = $builder->getAdditionalFields();
+$fulfillment = $builder->getFulfillment();
+$paymentTypeDefault = $builder->getDefaultPaymentType();
+$pickupDefault = $builder->getDefaultPickUp();
 
 $additionalFieldsRu = GetMessage("ADDITIONAL_FIELDS");
-
-$siteClass = new Site();
-$authStatus = $siteClass->getAuthStatus();
-$fulfillment = false;
-if (isset($authStatus['settings']['pochtalion'])) {
-    if ($typeMethod['name'] == 'sdek' || $typeMethod['name'] == 'boxberry' || $typeMethod['name'] == 'postrf') {
-        $fulfillment = $authStatus['settings']['pochtalion'];
-    }
-}
-
-
-$orderShipping = $orderShipping ?? [];
-$address = $address ?? [];
-$addressShipping = $addressShipping ?? [];
-$typeMethod = $typeMethod ?? [];
-$additionalFields = $additionalFields ?? [];
-$exportFormSettings = $exportFormSettings ?? [];
-$shippingMethods = $shippingMethods ?? [];
-$fieldDelivery = $fieldDelivery ?? [];
-$orderShippingId = $orderShippingId ?? '';
 
 $APPLICATION->SetTitle(($ID > 0 ? GetMessage("UNLOADING_TITLE_EDIT") . $ID : ''));
 
@@ -530,7 +300,7 @@ echo (int)$ID ?>"
         <td><input type="text" name="receiver-phone" value="<?= htmlspecialcharsbx((string)($propertyCodeValue['PHONE'] ?? '')) ?>"></td>
     </tr>
     <?php // DPD — e-mail в своих полях ТК; Почта России — без e-mail получателя (как в МойСклад). ?>
-    <?php if ($typeMethod['name'] !== 'dpd' && $typeMethod['name'] !== 'postrf'): ?>
+    <?php if ($builder->showReceiverEmail()): ?>
     <tr>
         <td><?= GetMessage('RECEIVER_EMAIL') ?></td>
         <td><input type="email" name="receiver-email" value="<?= htmlspecialcharsbx((string)($propertyCodeValue['EMAIL'] ?? '')) ?>"></td>
@@ -550,7 +320,7 @@ echo (int)$ID ?>"
             <select name="payment_type">
                 <option value="already_paid" <?= ($paymentTypeDefault === 'already_paid') ? 'selected' : '' ?>><?php
                     echo GetMessage("ALREADY_PAID") ?></option>
-                <option value="cash_on_receipt" <?= ($paymentTypeDefault === 'cash_on_receipt' || (in_array($paymentTypeDefault, ['', 'not_selected'], true) && !$order->isPaid())) ? 'selected' : '' ?>><?php
+                <option value="cash_on_receipt" <?= ($paymentTypeDefault === 'cash_on_receipt') ? 'selected' : '' ?>><?php
                     echo GetMessage("CASH_RECEIPT") ?></option>
             </select>
         </td>
@@ -566,15 +336,12 @@ echo (int)$ID ?>"
             echo htmlspecialcharsbx((string)$orderData['PRICE_DELIVERY']) ?>"></td>
     </tr>
     <?php
-    // В МС комментарий заказа скрыт для dpd/5POST/ПЭК (там его некуда девать в API
-    // этих служб) и для Яндекс.Доставки — кроме случая доставки курьером (door).
-    $showOrderComment = !in_array($typeMethod['name'], ['dpd', 'fivepost', 'pecom'], true)
-        && ($typeMethod['name'] !== 'yandex' || $typeMethod['type'] === 'door');
-    if ($showOrderComment): ?>
+    // Комментарий есть не у всех ТК - см. ExportDataBuilder::showOrderComment().
+    if ($builder->showOrderComment()): ?>
     <tr>
         <td><?php
             echo GetMessage("COMMENT") ?></td>
-        <td><textarea class="typearea" name="comment" cols="45" rows="4" wrap="VIRTUAL"><?= $typeMethod['name'] === 'delline' ? htmlspecialcharsbx((string)Option::get(Config::MODULE_ID, 'order-comment-delline')) : '' ?></textarea></td>
+        <td><textarea class="typearea" name="comment" cols="45" rows="4" wrap="VIRTUAL"><?= htmlspecialcharsbx($builder->getDefaultComment()) ?></textarea></td>
     </tr>
     <?php endif; ?>
 
@@ -594,22 +361,19 @@ echo (int)$ID ?>"
     <?php
     $tabControl->BeginNextTab(); ?>
     <?php
-    // 5POST и Почта России — этот блок в МС скрыт целиком (unloading.html.php), груз
-    // передаётся иначе (постамат/отделение), способ отгрузки в ТК/код терминала
-    // отгрузки для них не запрашиваются.
-    $showPickupSelect = Config::isCarrierFeatureEnabled('pickup_select', $typeMethod['name']);
+    // Способ отгрузки есть не у всех ТК - см. ExportDataBuilder::showPickupSelect().
     echo eslCardHeading(GetMessage('CARD_SHIPMENT'));
-    if ($showPickupSelect): ?>
+    if ($builder->showPickupSelect()): ?>
     <tr>
         <td><?php
             echo GetMessage("DELIVERY_METHOD_TERMINAL") ?></td>
         <td>
             <select name="pick_up">
-                <?php if ($typeMethod['name'] !== 'halva'): ?>
+                <?php if (in_array('0', $builder->getPickUpOptions(), true)): ?>
                 <option value="0" <?= ($pickupDefault === '0') ? 'selected' : '' ?>><?php
                     echo GetMessage("BRING_OURSELVES") ?></option>
                 <?php endif; ?>
-                <option value="1" <?= ($typeMethod['name'] === 'halva' || $pickupDefault === '1') ? 'selected' : '' ?>><?php
+                <option value="1" <?= ($pickupDefault === '1') ? 'selected' : '' ?>><?php
                     echo GetMessage("TRANSPORT_COMPANY_PICK") ?></option>
             </select>
         </td>
@@ -740,7 +504,7 @@ echo (int)$ID ?>"
                                     // Значение по умолчанию берётся из настроек ТК (options.php,
                                     // кнопка "Настройка дополнительных услуг"), чтобы не отмечать
                                     // одни и те же услуги вручную в каждом заказе.
-                                    $addFieldDefault = Option::get(Config::MODULE_ID, 'addfield-' . $typeMethod['name'] . '-' . $k);
+                                    $addFieldDefault = $builder->getAdditionalServiceDefault($k);
                                     ?>
                                     <div class="form-field_add">
                                         <label class="label" for="esl-field-<?php echo htmlspecialcharsbx($k) ?>"><?php

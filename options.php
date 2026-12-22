@@ -10,8 +10,11 @@ use Eshoplogistic\Delivery\Api\Counterparties;
 use Eshoplogistic\Delivery\Config;
 use Eshoplogistic\Delivery\Helpers\Dimensions;
 use Eshoplogistic\Delivery\Helpers\ExportFileds;
+use Eshoplogistic\Delivery\Helpers\ExportDataBuilder;
 use Eshoplogistic\Delivery\Helpers\SenderCities;
 use Eshoplogistic\Delivery\Helpers\StoreStock;
+use Eshoplogistic\Delivery\Helpers\ShippingHelper;
+use Eshoplogistic\Delivery\Agent\AutoExportHandler;
 
 global $APPLICATION;
 
@@ -341,6 +344,10 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
             $label .= ' - ' . $personTypeNames[$item['PERSON_TYPE_ID']];
         $fieldsFeatures[$item['ID']] = $label;
     }
+
+    // Свойства заказа в штатном порядке (плательщик, сортировка) - для настроек источника
+    // данных получателя ниже: там приоритет = этот порядок.
+    $orderPropsList = $fieldsFeatures;
 
     // Порядок выбранных полей = приоритет поиска адреса (первое заполненное).
     // Штатный multiselectbox отправляет значения в порядке <option> в DOM, поэтому
@@ -902,6 +909,21 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
     }
     $transportOptions[] = '<span id="esl-carriers-boundary-end" hidden></span>';
 
+    // ТК для автовыгрузки - все службы с выгрузкой заказа (Boxberry в настройках ТК нет)
+    $autoExportCarriers = array();
+    foreach (ShippingHelper::UNLOADING_CODES as $carrierCode) {
+        $autoExportCarriers[$carrierCode] = $transportServices[$carrierCode]
+            ?? ((string)Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TK_' . strtoupper($carrierCode)) ?: $carrierCode);
+    }
+
+    // Предупреждение: автовыгрузка включена для Деловых Линий (выбраны явно или "все", и
+    // служба подключена в кабинете ESL), а наименования и ИНН отправителя в настройках нет.
+    $autoExportSelected = array_filter(explode(',', (string)Option::get($module_id, AutoExportHandler::OPTION_CARRIERS)));
+    $autoExportDellineWarning = AutoExportHandler::isEnabled()
+        && ($autoExportSelected ? in_array('delline', $autoExportSelected, true) : isset($authStatus['settings']['delline']))
+        && trim((string)Option::get($module_id, 'sender-counteragent-name-delline')) === ''
+        && trim((string)Option::get($module_id, 'sender-counteragent-inn-delline')) === '';
+
     foreach ($transportOptions as &$transportOption) {
         if (($transportOption[3][0] ?? null) === 'text' && !isset($transportOption[3][1])) {
             $transportOption[3][1] = 30;
@@ -1187,6 +1209,103 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                     '',
                     array('selectbox', array('' => Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_PAYMENT_NONE')) + $statusesList)
                 ),
+                // Дата передачи груза по умолчанию - ExportFileds::shipmentDate()
+                array(
+                    'shipment-days',
+                    Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_SHIPMENT_DAYS') . eslHint(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_SHIPMENT_DAYS_HINT')),
+                    '1',
+                    array('selectbox', array_combine(range(0, 10), range(0, 10)))
+                ),
+                array(
+                    ExportFileds::OPTION_SHIPMENT_WEEKENDS,
+                    Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_SHIPMENT_WEEKENDS') . eslHint(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_SHIPMENT_WEEKENDS_HINT')),
+                    ExportFileds::SHIPMENT_WEEKENDS_DEFAULT,
+                    array('multiselectbox', array_combine(range(1, 7), array_map(function ($day) {
+                        return Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_WEEKDAY_' . $day);
+                    }, range(1, 7))))
+                ),
+                // Откуда брать данные получателя - ExportDataBuilder::RECEIVER_PROPERTY_OPTIONS
+                array(
+                    ExportDataBuilder::RECEIVER_PROPERTY_OPTIONS['FIO'],
+                    Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_RECEIVER_NAME_PROPS') . eslHint(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_RECEIVER_PROPS_HINT')),
+                    '',
+                    array('multiselectbox', $orderPropsList)
+                ),
+                array(
+                    ExportDataBuilder::RECEIVER_PROPERTY_OPTIONS['PHONE'],
+                    Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_RECEIVER_PHONE_PROPS') . eslHint(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_RECEIVER_PROPS_HINT')),
+                    '',
+                    array('multiselectbox', $orderPropsList)
+                ),
+                array(
+                    ExportDataBuilder::RECEIVER_PROPERTY_OPTIONS['EMAIL'],
+                    Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_RECEIVER_EMAIL_PROPS') . eslHint(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_RECEIVER_PROPS_HINT')),
+                    '',
+                    array('multiselectbox', $orderPropsList)
+                ),
+                array(
+                    ExportDataBuilder::RECEIVER_PROPERTY_OPTIONS['COMPANY'],
+                    Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_RECEIVER_COMPANY_PROPS') . eslHint(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_RECEIVER_COMPANY_PROPS_HINT')),
+                    '',
+                    array('multiselectbox', $orderPropsList)
+                ),
+                array(
+                    ExportDataBuilder::RECEIVER_PROPERTY_OPTIONS['RECEIVER_INN'],
+                    Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_RECEIVER_INN_PROPS') . eslHint(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_RECEIVER_INN_PROPS_HINT')),
+                    '',
+                    array('multiselectbox', $orderPropsList)
+                ),
+                // Автовыгрузка заказов - Agent\AutoExportHandler
+                '<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT')) . '</span>',
+                array('note' => Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT_NOTE')
+                    . '<br><br><a href="eshoplogistic_delivery_autoexport.php?lang=' . LANGUAGE_ID . '">'
+                    . htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT_JOURNAL')) . '</a>'),
+                array(
+                    AutoExportHandler::OPTION_ENABLED,
+                    Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT_ENABLED'),
+                    'N',
+                    array('checkbox')
+                ),
+                array(
+                    AutoExportHandler::OPTION_STATUSES,
+                    Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT_STATUSES'),
+                    '',
+                    array('multiselectbox', $statusesList)
+                ),
+                array(
+                    AutoExportHandler::OPTION_CARRIERS,
+                    Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT_CARRIERS'),
+                    '',
+                    array('multiselectbox', $autoExportCarriers)
+                ),
+                array(
+                    AutoExportHandler::OPTION_DELAY,
+                    Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT_DELAY') . eslHint(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT_DELAY_HINT')),
+                    '0',
+                    array('selectbox', array_combine(AutoExportHandler::DELAY_VALUES, array_map(function ($minutes) {
+                        return $minutes === 0
+                            ? Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT_DELAY_NONE')
+                            : Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT_DELAY_MIN', array('#N#' => $minutes));
+                    }, AutoExportHandler::DELAY_VALUES)))
+                ),
+                array(
+                    AutoExportHandler::OPTION_ONLY_PAID,
+                    Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT_ONLY_PAID'),
+                    'N',
+                    array('checkbox')
+                ),
+                array(
+                    AutoExportHandler::OPTION_ERROR_STATUS,
+                    Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT_ERROR_STATUS'),
+                    '',
+                    array('selectbox', array('' => Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_TKD_PAYMENT_NONE')) + $statusesList)
+                ),
+                // Деловые Линии без наименования и ИНН отправителя не примут заказ - агент
+                // отклонит каждый такой заказ (ExportValidator::validateAuto). Предупреждаем
+                // заранее по сохранённым настройкам.
+                $autoExportDellineWarning
+                    ? array('note' => '<div class="esl-status-note esl-status-note--warn">' . Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT_DELLINE_WARN') . '</div>')
+                    : null,
                 '<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_STATUS_UNLOADING")) . '</span>',
                 array(
                     'note' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_CRON_URL_UNLOADING")
@@ -1227,6 +1346,8 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 		// иначе после исправления ключа покупатели ещё до часа получали бы старую ошибку расчёта.
 		\Bitrix\Main\Application::getInstance()->getManagedCache()->cleanDir($cacheDir);
 
+		$autoExportWasEnabled = AutoExportHandler::isEnabled();
+
 		foreach($aTabs as $aTab){
 			foreach(($aTab["OPTIONS"] ?? array()) as $arOption){
 				if(!is_array($arOption) || isset($arOption["note"])){
@@ -1241,6 +1362,12 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 				}
 				Option::set($module_id, $arOption[0], is_array($optionValue) ? implode(",", $optionValue) : (string)$optionValue);
 			}
+		}
+
+		// Момент включения автовыгрузки: агент подбирает пропущенные событием заказы только
+		// изменившие статус после него - иначе включение выгрузило бы разом старые заказы.
+		if (!$autoExportWasEnabled && AutoExportHandler::isEnabled()) {
+			Option::set($module_id, AutoExportHandler::OPTION_ENABLED_AT, (string)time());
 		}
 
 		// Поля ниже — 'note'-блоки или "сырые" JSON-строки, общий цикл выше их не видит,

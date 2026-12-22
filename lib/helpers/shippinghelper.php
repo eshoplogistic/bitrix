@@ -62,17 +62,18 @@ class ShippingHelper
         return $result;
     }
 
+    /** Коды служб, для которых доступна выгрузка заказа (и автовыгрузка) */
+    const UNLOADING_CODES = array(
+        'sberlogistics', 'fivepost', 'boxberry', 'yandex', 'sdek', 'delline', 'halva',
+        'kit', 'postrf', 'pecom', 'magnit', 'baikal', 'dpd', 'integral', 'pochtalion',
+    );
+
     public function checkUnloadingDelivery($name)
     {
         // Коды служб, для которых доступна выгрузка заказа. Раньше это был массив
         // "Название => код", но сравнивались только коды, а кириллические ключи ломались
         // на UTF-8 сайтах (пакет в cp1251, вне lang/ Маркетплейс его не перекодирует).
-        $codes = array(
-            'sberlogistics', 'fivepost', 'boxberry', 'yandex', 'sdek', 'delline', 'halva',
-            'kit', 'postrf', 'pecom', 'magnit', 'baikal', 'dpd', 'integral', 'pochtalion',
-        );
-
-        return in_array(mb_strtolower((string)$name), $codes, true);
+        return in_array(mb_strtolower((string)$name), self::UNLOADING_CODES, true);
     }
 
 }

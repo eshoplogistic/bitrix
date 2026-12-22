@@ -42,13 +42,25 @@ Class eshoplogistic_delivery extends CModule
 	function InstallDB()
 	{
 		self::createProptyes();
+		self::autoExportTable()::createTableIfMissing();
 		return true;
 	}
 
 	function UnInstallDB()
 	{
 		Option::delete($this->MODULE_ID);
+		self::autoExportTable()::dropTableIfExists();
 		return true;
+	}
+
+	/** Таблица очереди автовыгрузки. Модуль при установке ещё не зарегистрирован -
+	 * автозагрузчик его классы не найдёт, подключаем файл сами.
+	 * @return string
+	 */
+	private static function autoExportTable()
+	{
+		require_once dirname(__DIR__) . '/lib/internals/autoexporttable.php';
+		return '\\Eshoplogistic\\Delivery\\Internals\\AutoExportTable';
 	}
 
 	static function createProptyes(){
@@ -213,6 +225,15 @@ Class eshoplogistic_delivery extends CModule
 			'orderInfoBlockShow'
 		);
 
+		// Автовыгрузка: постановка заказа в очередь при смене статуса/оплате
+		$eventManager->registerEventHandler(
+			'sale',
+			'OnSaleOrderSaved',
+			$this->MODULE_ID,
+			'Eshoplogistic\Delivery\Agent\AutoExportHandler',
+			'onOrderSaved'
+		);
+
 		return true;
 	}
 
@@ -283,6 +304,14 @@ Class eshoplogistic_delivery extends CModule
 			'orderInfoBlockShow'
 		);
 
+		$eventManager->unRegisterEventHandler(
+			'sale',
+			'OnSaleOrderSaved',
+			$this->MODULE_ID,
+			'Eshoplogistic\Delivery\Agent\AutoExportHandler',
+			'onOrderSaved'
+		);
+
 		return true;
 	}
 
@@ -308,6 +337,17 @@ Class eshoplogistic_delivery extends CModule
 			86400,
 			$dateTime,
 			"N",
+			$dateTime
+		);
+
+		// Автовыгрузка заказов: при выключенной настройке запуск ничего не делает
+		\CAgent::AddAgent(
+			"Eshoplogistic\Delivery\Agent\AutoExportHandler::run();",
+			$this->MODULE_ID,
+			"N",
+			300,
+			$dateTime,
+			"Y",
 			$dateTime
 		);
 	}
@@ -346,6 +386,7 @@ Class eshoplogistic_delivery extends CModule
 		@unlink($_SERVER['DOCUMENT_ROOT']."/bitrix/admin/eshoplogistic_delivery_additionalservices.php");
 		@unlink($_SERVER['DOCUMENT_ROOT']."/bitrix/admin/eshoplogistic_delivery_terminalsearch.php");
 		@unlink($_SERVER['DOCUMENT_ROOT']."/bitrix/admin/eshoplogistic_delivery_dimensionfields.php");
+		@unlink($_SERVER['DOCUMENT_ROOT']."/bitrix/admin/eshoplogistic_delivery_autoexport.php");
 
 		return true;
 	}

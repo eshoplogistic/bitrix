@@ -55,4 +55,22 @@ if (IsModuleInstalled('eshoplogistic.delivery')) {
 	// Настройка "Сохранять адрес ПВЗ в качестве адреса доставки" убрана: адрес ПВЗ теперь
 	// подставляется всегда (ComponentOrder::saleOrderPropertyPvzFill)
 	\Bitrix\Main\Config\Option::delete('eshoplogistic.delivery', array('name' => 'requary_pvz_address'));
+
+	// Автовыгрузка заказов (Agent\AutoExportHandler): таблица очереди, обработчик сохранения
+	// заказа и агент. InstallDB/InstallEvents на обновлениях не вызываются; всё ниже
+	// безопасно запускать повторно (таблица и агент создаются, только если их нет,
+	// регистрация обработчика - INSERT IGNORE).
+	\Eshoplogistic\Delivery\Internals\AutoExportTable::createTableIfMissing();
+	\Bitrix\Main\EventManager::getInstance()->registerEventHandler(
+		'sale',
+		'OnSaleOrderSaved',
+		'eshoplogistic.delivery',
+		'Eshoplogistic\Delivery\Agent\AutoExportHandler',
+		'onOrderSaved'
+	);
+	$eslAutoExportAgent = "Eshoplogistic\\Delivery\\Agent\\AutoExportHandler::run();";
+	if (!\CAgent::GetList(array(), array('NAME' => $eslAutoExportAgent, 'MODULE_ID' => 'eshoplogistic.delivery'))->Fetch()) {
+		$eslNow = \Bitrix\Main\Type\DateTime::createFromPhp(new \DateTime('now'));
+		\CAgent::AddAgent($eslAutoExportAgent, 'eshoplogistic.delivery', 'N', 300, $eslNow, 'Y', $eslNow);
+	}
 }

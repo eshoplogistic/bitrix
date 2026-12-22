@@ -17,6 +17,8 @@ use Eshoplogistic\Delivery\Helpers\ExportFileds;
 use Eshoplogistic\Delivery\Helpers\ShippingHelper;
 use Eshoplogistic\Delivery\Logger\Logger;
 use Eshoplogistic\Delivery\Agent\UnloadingHandler;
+use Eshoplogistic\Delivery\Agent\AutoExportHandler;
+use Eshoplogistic\Delivery\Internals\AutoExportTable;
 use Eshoplogistic\Delivery\Controller\AdminDelivery;
 
 class Unloading
@@ -299,6 +301,48 @@ class Unloading
             );
         }
 
+        // Автовыгрузка (Agent\AutoExportHandler): пока заказ не выгружен - в очереди он, ошибка
+        // или почему пропущен; выгруженный - пока ТК не подтвердила заказ. При ошибке -
+        // "Повторить": заказ снова встаёт в очередь.
+        $autoExport = AutoExportHandler::getState($order->getId());
+        if ($autoExport && ($carrierOrderId === '' || $autoExport['STATE'] === AutoExportTable::STATE_CHECKING)
+            && $autoExport['STATE'] !== AutoExportTable::STATE_DONE) {
+            $state = (string)$autoExport['STATE'];
+            $color = $state === AutoExportTable::STATE_ERROR ? '#c0392b' : '#9a9a9a';
+            $value = '<span style="color:' . $color . '">';
+            $nextTry = $autoExport['NEXT_TRY_AT'] ?? null;
+            $nextTryText = $nextTry instanceof \Bitrix\Main\Type\DateTime
+                ? htmlspecialcharsbx(FormatDate(
+                    date('Y-m-d', $nextTry->getTimestamp()) === date('Y-m-d') ? 'H:i' : 'd.m.Y H:i',
+                    $nextTry->getTimestamp()
+                ))
+                : '';
+            if ($state === AutoExportTable::STATE_QUEUED && $nextTryText !== '' && $nextTry->getTimestamp() > time() + 60) {
+                // Задержка перед выгрузкой (или повтор после блокировки) - когда уйдёт
+                $value .= Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_AUTO_QUEUED_AT', array('#TIME#' => $nextTryText));
+            } elseif ($state === AutoExportTable::STATE_CHECKING && $nextTryText !== '') {
+                $value .= Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_AUTO_CHECKING_AT', array('#TIME#' => $nextTryText));
+            } else {
+                $value .= Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_AUTO_' . strtoupper($state));
+            }
+            if ((string)$autoExport['ERROR'] !== '' && $state !== AutoExportTable::STATE_PROCESSING) {
+                $value .= ' ' . htmlspecialcharsbx((string)$autoExport['ERROR']);
+            }
+            $value .= '</span>';
+            if ($state === AutoExportTable::STATE_ERROR) {
+                $onclick = "BX.ajax.runAction('eshoplogistic:delivery.api.ajaxhandler.autoExportRetry', {data: {orderId: " . (int)$order->getId() . "}})"
+                    . ".then(function () { location.reload(); }, function () { alert('" . \CUtil::JSEscape(Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_AUTO_RETRY_FAILED')) . "'); });"
+                    . " return false;";
+                $value .= '<br><a href="#" onclick="' . htmlspecialcharsbx($onclick) . '">'
+                    . Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_AUTO_RETRY') . '</a>';
+            }
+            $rows[] = array(
+                'TITLE' => Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_AUTO_TITLE'),
+                'VALUE' => $value,
+                'ID' => 'esl_auto_export_info',
+            );
+        }
+
         return new EventResult(EventResult::SUCCESS, $rows, 'sale');
     }
 
@@ -329,7 +373,8 @@ class Unloading
         $connection = $orderId > 0 ? Application::getConnection() : null;
 
         if ($connection && !$connection->lock($lockName, 0)) {
-            return ['errors' => ['request' => Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_ORDER_LOCKED')]];
+            // error_code - для автовыгрузки (Agent\AutoExportHandler): заказ занят, повторить позже
+            return ['errors' => ['request' => Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_ORDER_LOCKED')], 'error_code' => 'locked'];
         }
 
         try {
@@ -340,7 +385,7 @@ class Unloading
         // только после удаления у ТК или сброса данных выгрузки.
         $unloadedId = $orderId > 0 ? $this->getUnloadedCarrierOrderId($orderId) : '';
         if ($unloadedId !== '') {
-            return ['errors' => ['request' => Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_ALREADY_UNLOADED', array('#ID#' => $unloadedId))]];
+            return ['errors' => ['request' => Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_ALREADY_UNLOADED', array('#ID#' => $unloadedId))], 'error_code' => 'already_unloaded'];
         }
 
         $defaultParamsCreate = $this->defaultFieldApiCreate($data);
@@ -391,7 +436,9 @@ class Unloading
             }
 
             if (!isset($shippingMethods['answer']['order']['id'])) {
-                $this->applyAfterExportStatus($orderId);
+                // Без order.id заказ не считается выгруженным, поэтому статус "после выгрузки"
+                // не ставим. Отложенный номер (СДЭК state.number, подтверждение ПЭК, Байкал,
+                // DPD) сюда не попадает: там order.id есть, и статус ставится ниже.
                 return $result;
             }
 
@@ -697,7 +744,7 @@ class Unloading
      * @param int $orderId
      * @return string
      */
-    private function getUnloadedCarrierOrderId($orderId)
+    public function getUnloadedCarrierOrderId($orderId)
     {
         $order = Sale\Order::load($orderId);
         if (!$order) {
@@ -1130,6 +1177,26 @@ class Unloading
      * @param array $data
      * @return array
      */
+    /**
+     * Деловые Линии принимают телефон контрагента только в виде +79XXXXXXXXX: приводим
+     * 8XXXXXXXXXX / 7XXXXXXXXXX / 9XXXXXXXXX (с пробелами, скобками, дефисами) к +7XXXXXXXXXX.
+     * Остальное (иностранные, неполные номера) передаём как есть - ошибку вернёт ТК.
+     * @param string $phone
+     * @return string
+     */
+    public static function dellinePhone(string $phone): string
+    {
+        $digits = preg_replace('/\D+/', '', $phone);
+        if (strlen($digits) === 11 && ($digits[0] === '7' || $digits[0] === '8')) {
+            return '+7' . substr($digits, 1);
+        }
+        if (strlen($digits) === 10 && $digits[0] === '9') {
+            return '+7' . $digits;
+        }
+
+        return $phone;
+    }
+
     private static function prepareDellineFields(array $fields, array $data): array
     {
         $sender = $fields['sender'] ?? [];
@@ -1151,7 +1218,7 @@ class Unloading
             array_intersect_key((array)($sender['counteragent'] ?? []), $counteragentDefaults)
         );
         $counteragent['contact'] = (string)($data['sender-name'] ?? $counteragent['contact']);
-        $counteragent['phone'] = (string)($data['sender-phone'] ?? $counteragent['phone']);
+        $counteragent['phone'] = self::dellinePhone((string)($data['sender-phone'] ?? $counteragent['phone']));
         unset($sender['counteragent']);
         if ($counteragent['name'] !== '' || $counteragent['inn'] !== '') {
             $sender['counteragent'] = $counteragent;
@@ -1159,6 +1226,7 @@ class Unloading
         if (($fields['order']['payer'] ?? '') === 'third'
             && ($counteragentDefaults['name'] !== '' || $counteragentDefaults['inn'] !== '')) {
             $fields['third'] = $counteragentDefaults;
+            $fields['third']['phone'] = self::dellinePhone($counteragentDefaults['phone']);
         }
         $fields['sender'] = $sender;
 
@@ -1423,6 +1491,15 @@ class Unloading
     public function isPrintSupportedAtCarrier($orderId)
     {
         return $this->carrierOrderCapability($orderId, 'print');
+    }
+
+    /** Отдаёт ли служба доставки этого заказа статус через API (action=get)
+     * @param int $orderId
+     * @return bool
+     */
+    public function isGetSupportedAtCarrier($orderId)
+    {
+        return $this->carrierOrderCapability($orderId, 'get');
     }
 
     /** @param int $orderId

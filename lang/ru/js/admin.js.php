@@ -33,3 +33,4 @@ $MESS["ESHOP_LOGISTIC_UNLOADING_VALIDATE_QUANTITY"] = "количество - ц
 $MESS["ESHOP_LOGISTIC_UNLOADING_VALIDATE_INTEGER"] = "введите целое неотрицательное число";
 $MESS["ESHOP_LOGISTIC_UNLOADING_VALIDATE_MAX"] = "не больше #MAX#";
 $MESS["ESHOP_LOGISTIC_UNLOADING_VALIDATE_PLACE"] = "Место #N#";
+$MESS["ESHOP_LOGISTIC_UNLOADING_VALIDATE_COUNTERAGENT"] = "укажите наименование или ИНН отправителя-контрагента (без них Деловые Линии не примут заказ)";

@@ -13,6 +13,74 @@ class ExportFileds {
     /** ОПФ контрагента-отправителя Деловых линий по умолчанию (ООО). */
     const DELLINE_DEFAULT_SENDER_FORM = '0x92ee03691f25a9fe4be9910cd87ca9ca';
 
+    /** Настройка "Передача груза в ТК через N рабочих дней" (вкладка "Выгрузка") */
+    const OPTION_SHIPMENT_DAYS = 'shipment-days';
+    /** Настройка "Нерабочие дни" для расчёта даты передачи: номера дней недели ISO-8601
+     * (1 - понедельник ... 7 - воскресенье) через запятую. Пусто - все дни рабочие. */
+    const OPTION_SHIPMENT_WEEKENDS = 'shipment-weekends';
+    const SHIPMENT_WEEKENDS_DEFAULT = '6,7';
+
+    /** Нерабочие дни недели из настройки (или переданной строки)
+     * @param string|null $value
+     * @return int[]
+     */
+    public static function shipmentWeekends($value = null)
+    {
+        if ($value === null) {
+            $value = (string)Option::get(Config::MODULE_ID, self::OPTION_SHIPMENT_WEEKENDS, self::SHIPMENT_WEEKENDS_DEFAULT);
+        }
+        $days = array();
+        foreach (explode(',', (string)$value) as $day) {
+            $day = (int)trim($day);
+            if ($day >= 1 && $day <= 7) {
+                $days[$day] = $day;
+            }
+        }
+        // Все семь дней нерабочие - рабочего дня не найти: считаем, что выходных нет
+        if (count($days) === 7) {
+            return array();
+        }
+        sort($days);
+
+        return $days;
+    }
+
+    /** Дата передачи/забора груза по умолчанию (Деловые Линии, КИТ, ПЭК, DPD, Байкал) - через
+     * N рабочих дней от сегодня; нерабочие дни недели - из настройки (по умолчанию суббота и
+     * воскресенье), праздники не учитываются.
+     * Без даты ПЭК отклоняет заказ ("Не указана дата передачи груза"), а автовыгрузке её
+     * некому ввести.
+     * @param int|null $workingDays null - из настройки (по умолчанию 1)
+     * @param \DateTimeInterface|null $today
+     * @param int[]|null $weekends null - из настройки (shipmentWeekends())
+     * @return string ГГГГ-ММ-ДД
+     */
+    public static function shipmentDate($workingDays = null, $today = null, $weekends = null)
+    {
+        if ($workingDays === null) {
+            $workingDays = (int)Option::get(Config::MODULE_ID, self::OPTION_SHIPMENT_DAYS, '1');
+        }
+        if ($weekends === null) {
+            $weekends = self::shipmentWeekends();
+        }
+        $isWeekend = function (\DateTime $date) use ($weekends) {
+            return in_array((int)$date->format('N'), $weekends, true);
+        };
+        $workingDays = max(0, min(30, (int)$workingDays));
+        $date = $today ? \DateTime::createFromFormat('Y-m-d', $today->format('Y-m-d')) : new \DateTime();
+        // 0 дней - сегодня, но если сегодня нерабочий день, то ближайший рабочий
+        while ($isWeekend($date)) {
+            $date->modify('+1 day');
+        }
+        for ($i = 0; $i < $workingDays; $i++) {
+            do {
+                $date->modify('+1 day');
+            } while ($isWeekend($date));
+        }
+
+        return $date->format('Y-m-d');
+    }
+
     /** Форма выгрузки рендерит <select> без атрибута selected — браузер сам выбирает первый
      * пункт. Чтобы значение из настроек ТК по умолчанию реально было выбрано в форме,
      * переносим его на первое место в списке значений.
@@ -494,9 +562,7 @@ class ExportFileds {
             );
         }
         if ( $name === 'delline' ) {
-            $date = new DateTime();
-            $date->modify('+1 day');
-            $produce_date = $date->format('Y-m-d');
+            $produce_date = self::shipmentDate();
 
             // Как в WP 3.2.08: отправитель передаётся контрагентом (ОПФ/наименование/ИНН
             // + контактное лицо), заказчик перевозки (requester) — только из настроек
@@ -539,9 +605,7 @@ class ExportFileds {
         }
 
         if ( $name === 'kit' ) {
-            $date = new DateTime();
-            $date->modify('+1 day');
-            $produce_date = $date->format('Y-m-d');
+            $produce_date = self::shipmentDate();
 
             $result = array(
                 'sender'   => array(
@@ -628,7 +692,7 @@ class ExportFileds {
                 ),
                 'delivery' => array(
                     'simplified_issuance||checkbox' => 'checked',
-                    'produce_date||date' => '',
+                    'produce_date||date' => self::shipmentDate(),
                 )
             );
         }
@@ -685,7 +749,7 @@ class ExportFileds {
                     'payer||select||' . Loc::GetMessage("ADDFIELDS_PAYER_BAIKAL") => self::moveToFront(self::payerValues(), Option::get(Config::MODULE_ID, 'sender-payer-baikal')),
                 ),
                 'delivery[location_from][pick_up_data]' => array(
-                    'date||date||' . Loc::GetMessage("ADDFIELDS_PICKUP_DATE_BAIKAL") => '',
+                    'date||date||' . Loc::GetMessage("ADDFIELDS_PICKUP_DATE_BAIKAL") => self::shipmentDate(),
                 ),
                 'delivery[location_from]' => array(
                     'comment||textarea||' . Loc::GetMessage("ADDFIELDS_PICKUP_COMMENT_BAIKAL") => Option::get(Config::MODULE_ID, 'sender-pickup-comment-baikal'),
@@ -719,7 +783,7 @@ class ExportFileds {
                 ),
                 'delivery' => array(
                     // Дату приёма груза не подставляем — менеджер выбирает её сам (WP 3.2.15).
-                    'produce_date||date' => '',
+                    'produce_date||date' => self::shipmentDate(),
                     // У МС это select с фиксированными интервалами, а не свободный текст —
                     // иначе на форме выгрузки можно ввести значение, которое отклонит API.
                     'produce_time||select' => self::moveToFront(Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_PRODUCE_TIME_DPD"), Option::get(Config::MODULE_ID, 'produce-time-interval-dpd')),
