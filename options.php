@@ -1199,7 +1199,7 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 		$aTabs
 	);
 
-	if($request->isPost() && check_bitrix_sessid() && $LOG_ELEMUPD_RIGHT>="W"){
+	if($request->isPost() && $request["apply"] && check_bitrix_sessid() && $LOG_ELEMUPD_RIGHT>="W"){
 
 		Cache::clearCache(true, $cacheDir);
 		// Кроме файлового кэша (статус авторизации, город отправления) чистим ещё и
@@ -1208,80 +1208,42 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 		\Bitrix\Main\Application::getInstance()->getManagedCache()->cleanDir($cacheDir);
 
 		foreach($aTabs as $aTab){
-
 			foreach(($aTab["OPTIONS"] ?? array()) as $arOption){
-
-				if(!is_array($arOption)){
-
+				if(!is_array($arOption) || isset($arOption["note"])){
 					continue;
 				}
-
-				if(isset($arOption["note"])){
-
-					continue;
-				}
-
-				if($request["apply"]){
-
-					$optionValue = $request->getPost($arOption[0]);
-
-
-
-					Option::set($module_id, $arOption[0], is_array($optionValue) ? implode(",", $optionValue) : (string)$optionValue);
-				}elseif($request["default"]){
-
-					Option::set($module_id, $arOption[0], $arOption[2]);
-				}
+				$optionValue = $request->getPost($arOption[0]);
+				Option::set($module_id, $arOption[0], is_array($optionValue) ? implode(",", $optionValue) : (string)$optionValue);
 			}
 		}
 
-		// Панель приоритета габаритов — 'note'-блок (eslDimensionPriorityField), его
-		// dimension_priority_{axis} общий цикл выше пропускает (см. проверку note),
-		// поэтому сохраняем эти три поля отдельно, тем же приёмом apply/default.
-		if ($request["apply"] || $request["default"]) {
-			$dimensionRawConfig = array();
-			if ($request["apply"]) {
-				foreach (Dimensions::AXES as $axis) {
-					$posted = $request->getPost('dimension_priority_' . $axis);
-					$decoded = ($posted !== null && $posted !== '') ? json_decode($posted, true) : array();
-					$dimensionRawConfig[$axis] = is_array($decoded) ? $decoded : array();
-				}
-			}
-			// При "default" $dimensionRawConfig остаётся пустым — sanitizeConfig сам
-			// подставит для каждой оси единственное стандартное поле, как и раньше.
-			Dimensions::saveConfig($dimensionRawConfig);
+		// Поля ниже — 'note'-блоки или "сырые" JSON-строки, общий цикл выше их не видит,
+		// поэтому сохраняются отдельно.
+		$postedJson = function ($name) use ($request) {
+			$posted = $request->getPost($name);
+			$decoded = ($posted !== null && $posted !== '') ? json_decode($posted, true) : array();
+			return is_array($decoded) ? $decoded : array();
+		};
+
+		// Приоритет источников габаритов (eslDimensionPriorityField).
+		$dimensionRawConfig = array();
+		foreach (Dimensions::AXES as $axis) {
+			$dimensionRawConfig[$axis] = $postedJson('dimension_priority_' . $axis);
 		}
+		Dimensions::saveConfig($dimensionRawConfig);
 
-		// Города отправки — "сырая" строка (eslSenderCitiesField), общий цикл её не видит.
-		if ($request["apply"] || $request["default"]) {
-			$senderCitiesRaw = array();
-			if ($request["apply"]) {
-				$posted = $request->getPost('sender_cities');
-				$decoded = ($posted !== null && $posted !== '') ? json_decode($posted, true) : array();
-				$senderCitiesRaw = is_array($decoded) ? $decoded : array();
-			}
-			SenderCities::saveList($senderCitiesRaw);
+		// Города отправки (eslSenderCitiesField).
+		SenderCities::saveList($postedJson('sender_cities'));
 
-		}
+		// Зоны складов для "Наличия на складах" (eslStockStoresField).
+		StoreStock::saveStoreLocations($postedJson(StoreStock::OPTION_STORE_LOCATIONS));
 
-		// Зоны складов для "Наличия на складах" (eslStockStoresField) — общий цикл их не видит.
-		if ($request["apply"] || $request["default"]) {
-			$storeLocationsRaw = array();
-			if ($request["apply"]) {
-				$posted = $request->getPost(StoreStock::OPTION_STORE_LOCATIONS);
-				$decoded = ($posted !== null && $posted !== '') ? json_decode($posted, true) : array();
-				$storeLocationsRaw = is_array($decoded) ? $decoded : array();
-			}
-			StoreStock::saveStoreLocations($storeLocationsRaw);
-		}
-
-		// Ключи виджета для доп. сайтов (мультисайтовость, см. eslWidgetKeySitesField) —
-		// общий цикл выше их не видит: несколько полей ссылаются на одно и то же имя
-		// опции ('widget_key'), различаясь только SITE_ID, поэтому сохраняем/сбрасываем
-		// их отдельно тем же приёмом apply/default. Пустое значение — не "пустой ключ",
-		// а "override для сайта не нужен" (см. getRealValue), поэтому удаляем строку.
-		if (($request["apply"] || $request["default"]) && count($siteList) > 1) {
-			$postedSiteKeys = $request["apply"] ? $request->getPost('widget_key_site') : null;
+		// Ключи виджета для доп. сайтов (мультисайтовость, см. eslWidgetKeySitesField):
+		// несколько полей ссылаются на одну опцию 'widget_key', различаясь только SITE_ID.
+		// Пустое значение — не "пустой ключ", а "override для сайта не нужен" (см.
+		// getRealValue), поэтому строку удаляем.
+		if (count($siteList) > 1) {
+			$postedSiteKeys = $request->getPost('widget_key_site');
 			foreach ($siteList as $siteId => $siteLabel) {
 				$siteKeyValue = is_array($postedSiteKeys) && isset($postedSiteKeys[$siteId])
 					? trim((string)$postedSiteKeys[$siteId])
