@@ -33,7 +33,9 @@ class Client
         // на raw curl ниже. Ограничиваем и чтение ответа тем же бюджетом, что и коннект.
         $this->httpClient->setTimeout(5);
         $this->httpClient->setStreamTimeout(5);
-        $this->url = 'https://api.esplc.ru/' . $apiObject;
+        // Адрес API - из Config::API_UNLOADIG (как у прокси виджета корзины), а не строкой:
+        // QA-скилл на время теста подменяет константу адресом локального мок-сервера.
+        $this->url = Config::API_UNLOADIG . $apiObject;
         $this->apiKey = Option::get(Config::MODULE_ID, 'api_key');
 
         $this->log = Option::get(Config::MODULE_ID, 'api_log');
