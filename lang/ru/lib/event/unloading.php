@@ -29,6 +29,7 @@ $MESS["ESHOP_LOGISTIC_UNLOADING_INFO_NOT_UNLOADED"] = "не выгружен";
 $MESS["ESHOP_LOGISTIC_UNLOADING_INFO_UNLOADED"] = "выгружен, № #ID#";
 $MESS["ESHOP_LOGISTIC_UNLOADING_INFO_PENDING"] = "ожидает подтверждения ТК";
 $MESS["ESHOP_LOGISTIC_UNLOADING_ALREADY_UNLOADED"] = "Заказ уже выгружен в ТК (№ #ID#). Чтобы выгрузить его заново, сначала удалите его из кабинета ТК или сбросьте данные выгрузки.";
+$MESS["ESHOP_LOGISTIC_UNLOADING_NO_ORDER_ID"] = "ТК ответила, что заказ принят, но не вернула его номер - выгрузка не сохранена. Перед повторной выгрузкой проверьте, не появился ли заказ в личном кабинете ТК, чтобы не создать дубль.";
 $MESS["ESHOP_LOGISTIC_UNLOADING_BUILD_FAILED"] = "Не удалось сформировать данные для выгрузки заказа.";
 $MESS["ESHOP_LOGISTIC_UNLOADING_NO_SERVICE"] = "Не указана служба доставки для выгрузки.";
 $MESS["ESHOP_LOGISTIC_UNLOADING_NO_API_KEY"] = "Не задан ключ API eShopLogistic в настройках модуля.";

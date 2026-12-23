@@ -424,6 +424,17 @@ class Unloading
 
             $orderId = $data['order_id'];
             $deliveryId = $data['delivery_id'];
+
+            // СДЭК: create возвращает внутренний uuid заказа (data.order.id), номер СДЭК
+            // (state.number) приходит позже, во втором запросе get по этому uuid. "Успех" без
+            // uuid - сбой ответа: get отправить не по чему, а сохранённый ответ выглядел бы
+            // для менеджера успешной выгрузкой. В заказ ничего не пишем, сообщаем об ошибке.
+            // Заказ у СДЭК при этом мог создаться - текст просит проверить кабинет ТК.
+            if ($deliveryId === 'sdek' && (string)($result['data']['order']['id'] ?? '') === '') {
+                Logger::error('UNLOADING_NO_ORDER_ID', Logger::pretty($result), $orderId);
+                return ['errors' => ['request' => Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_NO_ORDER_ID')]];
+            }
+
             $shippingMethods = $this->saveShippingMethodsAnswer($orderId, $result['data'] ?? null);
 
             if ($this->lastSaveError !== null) {

@@ -48,8 +48,34 @@ class Logger
             'AUDIT_TYPE_ID' => $auditType,
             'MODULE_ID' => Config::MODULE_ID,
             'ITEM_ID' => $itemId,
-            'DESCRIPTION' => $description,
+            'DESCRIPTION' => is_string($description) ? self::maskSecrets($description) : $description,
         ]);
+    }
+
+    /** Скрывает в тексте записи ключ API и партнёрский ключ. Из запроса они убираются
+     * при логировании (Client::eslWriteRequestLog), но API в ответе на расчёт возвращает
+     * копию запроса (debug.request) вместе с ключами - журнал событий читают не только
+     * администраторы ключа. Маскируем по значению, а не по имени поля: "key" в данных
+     * виджета - код службы, он нужен для диагностики. Остаются последние 4 символа,
+     * чтобы было видно, каким ключом шёл запрос.
+     * @param string $text
+     * @return string
+     */
+    public static function maskSecrets(string $text): string
+    {
+        $secrets = array(
+            (string)Option::get(Config::MODULE_ID, 'api_key'),
+            (string)Config::PARTNER_KEY,
+        );
+        foreach ($secrets as $secret) {
+            $secret = trim($secret);
+            if (strlen($secret) < 8) {
+                continue;
+            }
+            $text = str_replace($secret, '***' . substr($secret, -4), $text);
+        }
+
+        return $text;
     }
 
     /**
