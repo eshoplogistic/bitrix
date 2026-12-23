@@ -154,6 +154,8 @@ $orderItems = $builder->getOrderItems();
 $propertyCodeValue = $builder->getProperties();
 $typeMethod = $builder->getTypeMethod();
 $regionTo = $builder->getRegionTo();
+$cityTo = $builder->getCityTo();
+$cityFiasTo = $builder->getCityFiasTo();
 $parsedAddress = $builder->getParsedAddress();
 $addressShipping = $builder->getAddressShipping();
 $senderDefaults = $builder->getSenderDefaults();
@@ -257,7 +259,7 @@ echo (int)$ID ?>"
     <tr>
         <td><?php
             echo GetMessage("RECEIVER_CITY") ?></td>
-        <td><input type="text" name="receiver-city" value="<?= htmlspecialcharsbx((string)($propertyCodeValue['CITY'] ?? '')) ?>"></td>
+        <td><input type="text" name="receiver-city" value="<?= htmlspecialcharsbx($cityTo) ?>"></td>
     </tr>
     <tr>
         <td><?php
@@ -280,7 +282,7 @@ echo (int)$ID ?>"
     </tr>
     <tr>
         <td><?= GetMessage('RECEIVER_CITY_FIAS') ?></td>
-        <td><input type="text" name="delivery-location_to-city_fias"></td>
+        <td><input type="text" name="delivery-location_to-city_fias" value="<?= htmlspecialcharsbx($cityFiasTo) ?>"></td>
     </tr>
     <?php
     // Динамические поля адреса доставки (например индекс у Почты России).

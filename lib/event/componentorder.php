@@ -484,6 +484,41 @@ class ComponentOrder
 		return SenderCities::getByFias($fias);
 	}
 
+	/** Дописывает в ESHOPLOGISTIC_SHIPPING_METHODS нового заказа город получателя
+	 * (settlement_to/region_to/city_fias_to), по которому API посчитал доставку при финальном
+	 * пересчёте (CalculateHandler::getRealCalculationRoute). Город API определяет по полям,
+	 * выбранным в настройках модуля ("Поле для адреса доставки"), поэтому от шаблона чекаута и
+	 * набора свойств магазина это не зависит. В режиме виджета этих ключей в POST нет вовсе -
+	 * без них форма выгрузки брала город из свойства "Город" (там часто значение по умолчанию).
+	 * Остальные ключи (тариф, город отправки) не трогаем; нет данных расчёта - ничего не меняем.
+	 * @param Sale\Order $order
+	 */
+	private static function saveRealCalculationRoute(Sale\Order $order)
+	{
+		$route = array();
+		foreach ($order->getShipmentCollection() as $shipment) {
+			if (!$shipment->isSystem()) {
+				$route = \Eshoplogistic\Delivery\Helpers\CalculateHandler::getRealCalculationRoute($shipment->getDeliveryId());
+				if ($route) {
+					break;
+				}
+			}
+		}
+		if (!$route) {
+			return;
+		}
+
+		foreach ($order->getPropertyCollection() as $property) {
+			if ($property->getField('CODE') !== 'ESHOPLOGISTIC_SHIPPING_METHODS') {
+				continue;
+			}
+			$methods = json_decode((string)$property->getValue(), true);
+			$methods = is_array($methods) ? $methods : array();
+			$property->setValue(json_encode(array_merge($methods, $route), JSON_UNESCAPED_UNICODE));
+			return;
+		}
+	}
+
 	/** Оставляет в значении ESHOPLOGISTIC_SHIPPING_METHODS из POST только ключи, которые
 	 * CalculateHandler кладёт в hidden input (см. $debugArr): settlement_to/region_to/
 	 * settlement_from/region_from - строки, terminal_tarrif - пустая строка либо массив code/name.
@@ -605,6 +640,10 @@ class ComponentOrder
 				new Sale\ResultError($message, 'ESHOP_LOGISTIC_DELIVERY_CALC_FAILED'),
 				'sale'
 			);
+		}
+
+		if ($order->isNew()) {
+			self::saveRealCalculationRoute($order);
 		}
 
 		$deliveryIds = $order->getDeliverySystemId();

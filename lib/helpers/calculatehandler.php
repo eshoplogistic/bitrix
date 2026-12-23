@@ -36,6 +36,14 @@ class CalculateHandler
      */
     private static $realCalculationErrors = [];
 
+    /** Куда посчитал API в реальном расчёте внутри последнего withRealCalculation(): ID службы
+     * доставки => settlement_to/region_to/city_fias_to из debug.shipping_route.to ответа.
+     * Город API определяет по тем полям заказа, которые выбраны в настройках модуля, - поэтому
+     * это город, по которому посчитана цена, независимо от шаблона и набора свойств магазина.
+     * @var array
+     */
+    private static $realCalculationRoutes = [];
+
     /** Выполняет $callback с гарантированно реальным расчётом доставки (без нулевой заглушки
      * режима виджета). Используется на всех точках сохранения заказа - признак "это финальное
      * сохранение" определяется сервером, а не клиентским параметром запроса.
@@ -46,6 +54,7 @@ class CalculateHandler
     {
         if (self::$forceRealCalculation === 0) {
             self::$realCalculationErrors = [];
+            self::$realCalculationRoutes = [];
         }
         self::$forceRealCalculation++;
         try {
@@ -69,6 +78,39 @@ class CalculateHandler
     public static function getRealCalculationErrors()
     {
         return self::$realCalculationErrors;
+    }
+
+    /** Город получателя из реального расчёта службы за последний withRealCalculation()
+     * @param int $deliveryId ID службы доставки (профиля) отгрузки
+     * @return array settlement_to/region_to/city_fias_to (только непустые) или []
+     */
+    public static function getRealCalculationRoute($deliveryId)
+    {
+        return self::$realCalculationRoutes[(int)$deliveryId] ?? [];
+    }
+
+    /** Ключи маршрута для ESHOPLOGISTIC_SHIPPING_METHODS из debug.shipping_route ответа API
+     * @param mixed $debugAnswer
+     * @return array settlement_to/region_to/city_fias_to - только непустые строки
+     */
+    private static function routeToKeys($debugAnswer)
+    {
+        $to = is_array($debugAnswer) ? ($debugAnswer['shipping_route']['to'] ?? null) : null;
+        if (!is_array($to)) {
+            return [];
+        }
+        $route = [];
+        foreach (['settlement_to' => 'settlement', 'region_to' => 'region'] as $key => $field) {
+            if (isset($to[$field]) && is_scalar($to[$field]) && trim((string)$to[$field]) !== '') {
+                $route[$key] = mb_substr(trim((string)$to[$field]), 0, 255);
+            }
+        }
+        $fias = isset($to['fias']) && is_string($to['fias']) ? trim($to['fias']) : '';
+        if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $fias)) {
+            $route['city_fias_to'] = strtolower($fias);
+        }
+
+        return $route;
     }
 
     private const FULL_ADDRESS_SESSION = 'esl_full_address';
@@ -452,6 +494,15 @@ class CalculateHandler
 
             if(isset($deliveryProfileData['data']['debug'])){
                 $debugAnswer = $deliveryProfileData['data']['debug'];
+                // Только для расчёта перед сохранением заказа (ComponentOrder::saleOrderBeforeSaved)
+                // и только если в ответе есть блок типа доставки (цена 0 - законная бесплатная
+                // доставка) - город ответа с ошибкой в заказ не пишем.
+                if (self::$forceRealCalculation > 0 && !empty($deliveryProfileData['data'][$type])) {
+                    $route = self::routeToKeys($debugAnswer);
+                    if ($route) {
+                        self::$realCalculationRoutes[(int)$shipment->getDeliveryId()] = $route;
+                    }
+                }
                 $debugArr = array(
                     'settlement_to' => $debugAnswer['shipping_route']['to']['settlement']??'',
                     'region_to' => $debugAnswer['shipping_route']['to']['region']??'',

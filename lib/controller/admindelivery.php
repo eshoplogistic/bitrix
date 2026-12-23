@@ -318,6 +318,8 @@ class AdminDelivery extends Controller
             $methods = array_merge($methods, [
                 'settlement_to' => self::cut($route['to']['settlement'] ?? $selection['city']),
                 'region_to' => self::cut($route['to']['region'] ?? $selection['region']),
+                // Перезаписывается всегда: ФИАС прежнего города не должен остаться при смене города
+                'city_fias_to' => self::fiasOrEmpty($route['to']['fias'] ?? $selection['fias']),
                 'settlement_from' => self::cut($route['from']['settlement'] ?? ''),
                 'region_from' => self::cut($route['from']['region'] ?? ''),
                 'terminal_tarrif' => $tariffCode !== ''
@@ -845,6 +847,13 @@ class AdminDelivery extends Controller
         }
 
         return false;
+    }
+
+    /** ФИАС города в нижнем регистре или '', если значение не похоже на ФИАС */
+    private static function fiasOrEmpty($value)
+    {
+        $value = is_scalar($value) ? strtolower(trim((string)$value)) : '';
+        return preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/', $value) ? $value : '';
     }
 
     private static function cut($value): string

@@ -72,6 +72,10 @@ class ExportDataBuilder
     /** @var array ['name' => код ТК, 'type' => door|terminal] */
     private $typeMethod;
     private $regionTo = '';
+    /** @var string город получателя: settlement_to из расчёта при оформлении, иначе свойство CITY */
+    private $cityTo = '';
+    /** @var string ФИАС города получателя из расчёта при оформлении (city_fias_to) или '' */
+    private $cityFiasTo = '';
     private $parsedAddress = array('street' => '', 'building' => '', 'room' => '');
     private $addressShipping = array();
     private $paymentTypeDefault;
@@ -238,9 +242,18 @@ class ExportDataBuilder
         // доставки на чекауте (calculatehandler.php). Для заказов без такого расчёта (например,
         // оформленных вручную в админке) региона там нет - резолвим его по городу заказа через тот
         // же API (locality/search), что и при расчёте.
+        // Город получателя - тот, по которому API посчитал доставку при оформлении (settlement_to,
+        // ComponentOrder::saveRealCalculationRoute): его API определил по полям адреса из настроек
+        // модуля, а свойство "Город" магазин может не использовать (там остаётся значение по
+        // умолчанию). Нет расчёта (заказ из админки, заказ до 4.1.41) - свойство CITY, как раньше.
+        $settlementTo = trim((string)($this->shippingMethods['settlement_to'] ?? ''));
+        $this->cityTo = $settlementTo !== '' ? $settlementTo : (string)($propertyCodeValue['CITY'] ?? '');
+        $cityFiasTo = trim((string)($this->shippingMethods['city_fias_to'] ?? ''));
+        $this->cityFiasTo = preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i', $cityFiasTo) ? $cityFiasTo : '';
+
         $this->regionTo = (string)($this->shippingMethods['region_to'] ?? '');
-        if ($this->regionTo === '' && (string)($propertyCodeValue['CITY'] ?? '') !== '') {
-            $resolvedCity = LocationHandler::resolveCityFromText((string)$propertyCodeValue['CITY']);
+        if ($this->regionTo === '' && $this->cityTo !== '') {
+            $resolvedCity = LocationHandler::resolveCityFromText($this->cityTo);
             $this->regionTo = (string)($resolvedCity['parsedCity']['region'] ?? '');
         }
 
@@ -251,7 +264,7 @@ class ExportDataBuilder
             $this->parsedAddress = AddressParser::parse(
                 (string)$propertyAddress,
                 '',
-                (string)($propertyCodeValue['CITY'] ?? ''),
+                $this->cityTo,
                 $this->regionTo
             );
         }
@@ -492,6 +505,18 @@ class ExportDataBuilder
         return $this->regionTo;
     }
 
+    /** @return string город получателя (см. $cityTo) */
+    public function getCityTo()
+    {
+        return $this->cityTo;
+    }
+
+    /** @return string ФИАС города получателя из расчёта при оформлении или '' */
+    public function getCityFiasTo()
+    {
+        return $this->cityFiasTo;
+    }
+
     /** @return array ['street', 'building', 'room'] - пусто, кроме доставки курьером */
     public function getParsedAddress()
     {
@@ -695,12 +720,12 @@ class ExportDataBuilder
         $add('terminal-address', (string)($this->addressShipping['terminal_address'] ?? ''), 'text', $msg('TERMINAL_ADDRESS'));
         $card = $msg('CARD_RECEIVER_ADDRESS');
         $add('receiver-region', $this->regionTo, 'text', $msg('RECEIVER_REGION'));
-        $add('receiver-city', (string)($properties['CITY'] ?? ''), 'text', $msg('RECEIVER_CITY'));
+        $add('receiver-city', $this->cityTo, 'text', $msg('RECEIVER_CITY'));
         $add('receiver-street', (string)($this->parsedAddress['street'] !== '' ? $this->parsedAddress['street'] : ($properties['ADDRESS'] ?? '')), 'text', $msg('RECEIVER_STREET'));
         $add('receiver-house', (string)$this->parsedAddress['building'], 'text', $msg('RECEIVER_HOUSE'));
         $add('receiver-room', (string)$this->parsedAddress['room'], 'text', $msg('RECEIVER_ROOM'));
         $add('receiver-district', '', 'text', $msg('RECEIVER_DISTRICT'));
-        $add('delivery-location_to-city_fias', '', 'text', $msg('RECEIVER_CITY_FIAS'));
+        $add('delivery-location_to-city_fias', $this->cityFiasTo, 'text', $msg('RECEIVER_CITY_FIAS'));
         $addDynamic('location_to');
         $card = $msg('CARD_RECEIVER');
         $add('receiver-name', (string)($properties['FIO'] ?? ''), 'text', $msg('RECEIVER_NAME'));
