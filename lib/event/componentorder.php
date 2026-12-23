@@ -1099,8 +1099,11 @@ class ComponentOrder
 		if ($check)
 			$deliveryResult['CHECKED'] = 'Y';
 		if (!$requestDataEsl) {
-			$deliveryResult['PRICE'] = null;
-			$deliveryResult['PRICE_FORMATED'] = CurrencyFormat(null, $deliveryResult['CURRENCY']);
+			// Служба в виджете ещё не выбрана - цены нет. Ключ PRICE убираем, а не ставим null:
+			// шаблон sale.order.ajax выводит строку "Стоимость:" и плашку цены на карточке по
+			// условию PRICE >= 0, а в JS null >= 0 - истина (была пустая "Стоимость:").
+			unset($deliveryResult['PRICE']);
+			$deliveryResult['PRICE_FORMATED'] = '';
             $deliveryLogoPath = CFile::GetFileArray($delivery['LOGOTIP']);
             $deliveryResult['LOGOTIP'] = $deliveryLogoPath;
             $deliveryResult['DESCRIPTION'] .= "<input id='widgetEslNotCalc' value='1' type='hidden'>";
@@ -1136,7 +1139,8 @@ class ComponentOrder
         $deliveryResult['DESCRIPTION'] .= '<input id="eslogic-location-fields" value="' . htmlspecialcharsbx($locationTypeIdsStr, ENT_QUOTES) . '" type="hidden">';
 
         $priceEmpty = Option::get(Config::MODULE_ID, 'price_empty');
-        if($priceEmpty && $deliveryResult['PRICE'] == 0.0){
+        // Только для рассчитанной цены: без выбора службы PRICE нет, "бесплатно" показывать нельзя
+        if($priceEmpty && isset($deliveryResult['PRICE']) && $deliveryResult['PRICE'] == 0.0){
             $deliveryResult['PRICE_FORMATED'] = $priceEmpty;
         }
         $priceHide = Option::get(Config::MODULE_ID, 'price_hide');

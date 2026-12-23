@@ -530,17 +530,34 @@ class CalculateHandler
             if (!$errorString) {
                 $texts = [];
                 $errors = $deliveryProfileData['errors'] ?? null;
+                // API отдаёт ошибку по каждому режиму ({"terminal": "...", "door": "..."}, часто один и
+                // тот же текст) - профилю нужна только ошибка своего режима, иначе покупатель видел
+                // одно сообщение дважды. Нет ключа режима - все тексты, без повторов.
+                if (is_array($errors) && isset($errors[$type]) && (is_scalar($errors[$type]) || is_array($errors[$type]))) {
+                    $errors = $errors[$type];
+                }
                 if (is_array($errors)) {
                     array_walk_recursive($errors, function ($text) use (&$texts) {
-                        if (is_scalar($text) && (string)$text !== '') $texts[] = (string)$text;
+                        if (is_scalar($text) && trim((string)$text) !== '') $texts[] = trim((string)$text);
                     });
-                } elseif (is_scalar($errors) && (string)$errors !== '') {
-                    $texts[] = (string)$errors;
+                } elseif (is_scalar($errors) && trim((string)$errors) !== '') {
+                    $texts[] = trim((string)$errors);
                 }
+                $texts = array_values(array_unique($texts));
                 if (!$texts && !empty($deliveryProfileData['http_status_message'])) {
                     $texts[] = (string)$deliveryProfileData['http_status_message'];
                 }
-                if ($texts) $errorString = 'Error: ' . implode('. ', $texts);
+                if ($texts) {
+                    // Тексты API обычно уже с точкой в конце - не ставим вторую (".." на стыке)
+                    $joined = '';
+                    foreach ($texts as $text) {
+                        if ($joined !== '') {
+                            $joined .= preg_match('/[.!?]$/u', $joined) ? ' ' : '. ';
+                        }
+                        $joined .= $text;
+                    }
+                    $errorString = 'Error: ' . $joined;
+                }
             }
 
             if (!$errorString) $errorString = 'Unknown error';
