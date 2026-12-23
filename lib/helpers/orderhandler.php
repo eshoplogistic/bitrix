@@ -41,7 +41,7 @@ class OrderHandler
 		}
 
 		// Один батч-запрос вместо N запросов в цикле; сами габариты (в т.ч. приоритет
-		// источников — стандартные поля ДхШхВ и/или кастомные свойства товара) считает
+		// источников - стандартные поля ДхШхВ и/или кастомные свойства товара) считает
 		// Dimensions::resolveForProducts (см. options.php, секция "Габариты").
 		$productDimensions = $productIds ? Dimensions::resolveForProducts($productIds) : array();
 

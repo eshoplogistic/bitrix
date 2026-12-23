@@ -15,7 +15,7 @@ Loc::loadMessages(__FILE__);
  * with different sender cities show both prices at checkout and the buyer picks one.
  *
  * A profile left at "По умолчанию" keeps calculating from the city set on the key in the
- * eShopLogistic account — `from` is not sent to the API at all, exactly as before.
+ * eShopLogistic account - `from` is not sent to the API at all, exactly as before.
  * @author negen
  */
 class SenderCities

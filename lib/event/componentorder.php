@@ -44,7 +44,7 @@ class ComponentOrder
 
 		// Неотмеченные методы доставки Bitrix по умолчанию не пересчитывает (это происходит
 		// только для CHECKED-элемента или по AJAX после выбора), поэтому проверки на
-		// CALCULATE_ERRORS/cityNotFound ниже их не касаются — карточки конкретных ТК
+		// CALCULATE_ERRORS/cityNotFound ниже их не касаются - карточки конкретных ТК
 		// (СДЕК, Байкал Сервис и т.п.) остаются в списке даже при полностью нерабочем ключе.
 		// Поэтому дополнительно один раз проверяем статус авторизации (кэшируется на час,
 		// см. Api\Site::getAuthStatus) и, если ключ не авторизован, убираем из чекаута все
@@ -107,7 +107,7 @@ class ComponentOrder
 
 			$profileIds = array_keys($arResult['DELIVERY']);
 
-			// В мультисайте у каждого сайта своя служба с CODE=eslogistic — берём профили всех
+			// В мультисайте у каждого сайта своя служба с CODE=eslogistic - берём профили всех
 			// активных служб, а фильтр по $profileIds оставляет только доступные этому заказу
 			// (раньше бралась первая служба, и на чужом сайте профили оставались без обработки).
 			$eslServiceIds = array();
@@ -158,12 +158,12 @@ class ComponentOrder
 								$fullAddressField;
 
 							// Расчёт стоимости не удался (в т.ч. из-за ошибки/невалидного API-ключа):
-							// PRICE у Bitrix не задан, а null == 0.0 — из-за этого ниже включался
+							// PRICE у Bitrix не задан, а null == 0.0 - из-за этого ниже включался
 							// "price_empty" и покупатель видел фиктивное "бесплатно" вместо ошибки.
 							// Поэтому подмену цены пропускаем, а ошибку выводит сам шаблон sale.order.ajax.
 							// Удалять отмеченный пункт из списка нельзя: sale.order.ajax тогда держит
 							// "пустой" выбор, а при выборе другой службы удалённая возвращается, а
-							// новая выбранная пропадает — список "перетасовывается" на каждом клике.
+							// новая выбранная пропадает - список "перетасовывается" на каждом клике.
 							// Оформить заказ с такой доставкой не даст saleOrderBeforeSaved().
 							continue;
 						}
@@ -250,10 +250,10 @@ class ComponentOrder
 				$shipMethod = $request->getPost('ESHOPLOGISTIC_SHIPPING_METHODS');
 
 				// Режим виджета: скрытое поле с тарифом есть в форме только после обновления
-				// чекаута с eslData — любое следующее обновление без eslData его теряет.
+				// чекаута с eslData - любое следующее обновление без eslData его теряет.
 				// Поэтому тариф, выбранный в виджете, дополнительно берём из самих данных виджета.
 				$widgetTariff = self::getWidgetTariff($request, $delivery['CODE']);
-				// Город отправки из окна виджета — по нему считалась цена; сохраняем, чтобы
+				// Город отправки из окна виджета - по нему считалась цена; сохраняем, чтобы
 				// форма выгрузки и пересчёт заказа в админке знали, с какого склада отправка.
 				// Пустой sender_fias тоже сохраняем: это явный выбор города из ЛК, и он
 				// главнее параметра "Город-отправитель" профиля (см. resolveSenderCity).
@@ -274,7 +274,7 @@ class ComponentOrder
 				}
 
 				// Адрес из поля Dostavista: по нему считалась цена, он же нужен для выгрузки.
-				// Пишем в своё свойство, а не в "Адрес доставки" — того на сайте может не быть.
+				// Пишем в своё свойство, а не в "Адрес доставки" - того на сайте может не быть.
 				$fullAddress = $delivery['CODE'] === 'eslogistic:dostavista_door'
 					? \Eshoplogistic\Delivery\Helpers\CalculateHandler::getFullAddress()
 					: '';
@@ -313,7 +313,7 @@ class ComponentOrder
 					}
 
 					// Доставка до ПВЗ: поле "Адрес доставки" скрыто (hideAddressForPvz), при оформлении
-					// заполняем его адресом пункта. Здесь — до проверки обязательных свойств, которую
+					// заполняем его адресом пункта. Здесь - до проверки обязательных свойств, которую
 					// sale.order.ajax делает только при оформлении (setOrderProperties, isOrderConfirmed);
 					// на обновлениях формы значение не трогаем.
 					if ($isDeliveryHasPvz && self::isOrderSaveRequest($request)
@@ -322,7 +322,7 @@ class ComponentOrder
 						$pvzValue = isset($propIdByCode['ESHOPLOGISTIC_PVZ'])
 							? trim((string)($arUserResult['ORDER_PROP'][$propIdByCode['ESHOPLOGISTIC_PVZ']] ?? ''))
 							: '';
-						// Значение ПВЗ: "код, адрес" — в адрес доставки идёт только адрес
+						// Значение ПВЗ: "код, адрес" - в адрес доставки идёт только адрес
 						// (тот же формат ждёт AdminDelivery::currentAddress)
 						$pvzAddress = $pvzValue !== '' ? trim((string)(explode(',', $pvzValue, 2)[1] ?? '')) : '';
 						if ($pvzAddress === '') {
@@ -331,7 +331,7 @@ class ComponentOrder
 						$addressPropId = $propIdByCode[self::ADDRESS_PROP_CODE];
 						$currentAddress = trim((string)($arUserResult['ORDER_PROP'][$addressPropId] ?? ''));
 						// ПВЗ не выбран (допустимо, если в настройках отключена проверка ПВЗ): введённое
-						// покупателем не трогаем, пустое заполняем заглушкой — иначе скрытое
+						// покупателем не трогаем, пустое заполняем заглушкой - иначе скрытое
 						// обязательное поле не даст оформить заказ.
 						if ($pvzAddress === '') {
 							$pvzAddress = $currentAddress !== '' ? $currentAddress : Loc::getMessage('ESHOP_LOGISTIC_PVZ_ADDRESS_NOT_SELECTED');
@@ -349,7 +349,7 @@ class ComponentOrder
 
 					if ($shipMethod && isset($propIdByCode['ESHOPLOGISTIC_SHIPPING_METHODS'])) {
 						// Значение приходит от анонимного покупателя, а свойство потом считается
-						// серверным состоянием выгрузки (ключ answer/pending_confirmation) — оставляем
+						// серверным состоянием выгрузки (ключ answer/pending_confirmation) - оставляем
 						// только данные расчёта, которые сам модуль кладёт в hidden input.
 						$safeShipMethod = self::sanitizeShippingMethodsPost($shipMethod);
 						if ($safeShipMethod !== null) {
@@ -365,7 +365,7 @@ class ComponentOrder
 
 
 	/** OnSaleComponentOrderJsData: если в форме выбран профиль модуля до ПВЗ, убирает поле
-	 * "Адрес доставки" — при оформлении его заполнит адресом пункта saleOrderPropertyPvzFill.
+	 * "Адрес доставки" - при оформлении его заполнит адресом пункта saleOrderPropertyPvzFill.
 	 * Профиль берём отмеченный в форме: в режиме виджета он меняется уже после
 	 * OnSaleComponentOrderProperties (orderDeliveryBuildListFrame).
 	 * @param array $arResult
@@ -421,7 +421,7 @@ class ComponentOrder
 	/** Тариф ({code, name}), выбранный покупателем в виджете (framev2-script.js кладёт его в
 	 * eslData.tariff; orderDeliveryBuildListFrame сохраняет eslData в сессию как dataEsl).
 	 * Возвращается только если данные виджета относятся к той же службе и режиму, что и
-	 * выбранный профиль доставки — иначе это остатки прежнего выбора.
+	 * выбранный профиль доставки - иначе это остатки прежнего выбора.
 	 * @param object $request
 	 * @param string $deliveryCode CODE профиля доставки, например eslogistic:sdek_term
 	 * @return array|null
@@ -440,9 +440,9 @@ class ComponentOrder
 	}
 
 
-	/** Данные службы, выбранной покупателем в виджете (framev2-script.js: eslData — из POST
+	/** Данные службы, выбранной покупателем в виджете (framev2-script.js: eslData - из POST
 	 * текущего обновления чекаута, иначе сохранённые в сессии как dataEsl). Возвращаются,
-	 * только если они относятся к той же службе и режиму, что и профиль $deliveryCode, —
+	 * только если они относятся к той же службе и режиму, что и профиль $deliveryCode, -
 	 * иначе это остатки прежнего выбора.
 	 * @param string $deliveryCode CODE профиля доставки, например eslogistic:sdek_term
 	 * @return array|null
@@ -472,7 +472,7 @@ class ComponentOrder
 
 	/** Город отправки, выбранный покупателем в окне виджета (eslData.from). Принимается
 	 * только город из списка "Города отправки" настроек модуля (Helpers\SenderCities):
-	 * значение приходит от покупателя. null — город из ЛК eShopLogistic.
+	 * значение приходит от покупателя. null - город из ЛК eShopLogistic.
 	 * @param string $deliveryCode CODE профиля доставки
 	 * @return array|null
 	 */
@@ -486,7 +486,7 @@ class ComponentOrder
 
 	/** Оставляет в значении ESHOPLOGISTIC_SHIPPING_METHODS из POST только ключи, которые
 	 * CalculateHandler кладёт в hidden input (см. $debugArr): settlement_to/region_to/
-	 * settlement_from/region_from — строки, terminal_tarrif — пустая строка либо массив code/name.
+	 * settlement_from/region_from - строки, terminal_tarrif - пустая строка либо массив code/name.
 	 * @param mixed $raw
 	 * @return string|null JSON для сохранения в свойство заказа либо null, если значение непригодно
 	 */
@@ -504,8 +504,8 @@ class ComponentOrder
 			}
 		}
 
-		// Город отправки (FIAS) — только из списка "Города отправки" настроек модуля;
-		// пустая строка — явно выбран город из ЛК (режим виджета).
+		// Город отправки (FIAS) - только из списка "Города отправки" настроек модуля;
+		// пустая строка - явно выбран город из ЛК (режим виджета).
 		if (isset($decoded['sender_fias']) && is_string($decoded['sender_fias'])
 			&& ($decoded['sender_fias'] === '' || SenderCities::getByFias($decoded['sender_fias']))) {
 			$safe['sender_fias'] = $decoded['sender_fias'];
@@ -557,22 +557,22 @@ class ComponentOrder
 	public static function saleOrderBeforeSaved(Sale\Order $order)
 	{
 		// В режиме виджета (frame_lib) реальная цена доставки считается только на реальном
-		// оформлении заказа (см. CalculateHandler::skipRealCalculation, action=saveOrderAjax) —
+		// оформлении заказа (см. CalculateHandler::skipRealCalculation, action=saveOrderAjax) -
 		// на всех остальных AJAX-обновлениях чекаута она сознательно отбрасывается и
 		// возвращается 0. Но Bitrix (sale.order.ajax::synchronizeOrder()) вызывает calculate()
 		// заново только если DELIVERY_ID (или локационное свойство) реально ИЗМЕНИЛИСЬ в этом
 		// же запросе. На самом запросе оформления способ доставки обычно уже выбран раньше и
-		// не меняется — Bitrix calculate() вообще не перевызывает, и в заказ сохраняется та
+		// не меняется - Bitrix calculate() вообще не перевызывает, и в заказ сохраняется та
 		// самая нулевая цена с последнего обычного (не подтверждающего) обновления. Форсируем
 		// пересчёт здесь: OnSaleOrderBeforeSaved срабатывает один раз, ровно перед реальным
 		// сохранением заказа, и action=saveOrderAjax на этот момент гарантированно виден
-		// CalculateHandler'у — реальный запрос к api.esplc.ru уйдёт ровно один раз.
+		// CalculateHandler'у - реальный запрос к api.esplc.ru уйдёт ровно один раз.
 		// Только для нового заказа (оформление): это же событие срабатывает и на каждом
-		// последующем save() уже существующего заказа — сохранение ответа ТК после выгрузки
+		// последующем save() уже существующего заказа - сохранение ответа ТК после выгрузки
 		// (AJAX-контроллер, ADMIN_SECTION не определён), обновление статуса агентом и т.д.
 		// Там skipRealCalculation() возвращает true, и пересчёт обнулял бы цену доставки.
 		// Пересчёт идёт внутри withRealCalculation(): заглушка с нулевой ценой отключена
-		// независимо от параметров запроса — иначе путь сохранения без action=saveOrderAjax
+		// независимо от параметров запроса - иначе путь сохранения без action=saveOrderAjax
 		// ("заказ в один клик", не-AJAX submit, кастомная форма) сохранил бы доставку за 0.
 		$calcResult = $order->isNew()
 			? \Eshoplogistic\Delivery\Helpers\CalculateHandler::withRealCalculation(function () use ($order) {
@@ -591,7 +591,7 @@ class ComponentOrder
 			);
 		}
 
-		// Реальный расчёт службы модуля не удался — не сохраняем новый заказ: в Shipment осталась
+		// Реальный расчёт службы модуля не удался - не сохраняем новый заказ: в Shipment осталась
 		// цена с последнего отображения чекаута (0 от заглушки skipRealCalculation), а не
 		// проверенная стоимость. Ошибки служб доставки других модулей сюда не попадают.
 		$eslCalcErrors = $order->isNew() ? \Eshoplogistic\Delivery\Helpers\CalculateHandler::getRealCalculationErrors() : [];
@@ -642,7 +642,7 @@ class ComponentOrder
                                         $typeError['ESHOPLOGISTIC_PVZ'] = 1;
 									}
 								}
-                                // Dostavista: API может посчитать цену и без адреса, но курьеру он нужен —
+                                // Dostavista: API может посчитать цену и без адреса, но курьеру он нужен -
                                 // новый заказ без адреса из поля Dostavista не оформляем (админку не трогаем).
                                 if ($propertyCode == 'ESHOPLOGISTIC_FULL_ADDRESS'
                                     && $delivery['CODE'] === 'eslogistic:dostavista_door'
@@ -755,7 +755,7 @@ class ComponentOrder
 		$selectedElement = '';
 		$invalidEslService = false;
 		$clearField = false;
-		// SITE_ID — Option::get сам подставит общий ключ модуля, если для текущего
+		// SITE_ID - Option::get сам подставит общий ключ модуля, если для текущего
 		// сайта не задан отдельный override (мультисайтовость, см. options.php).
 		$widgetKey = Option::get(Config::MODULE_ID, 'widget_key', '', Main\Context::getCurrent()->getSite());
 		if (!$widgetKey)
@@ -763,7 +763,7 @@ class ComponentOrder
 
 		$request = Main\Application::getInstance()->getContext()->getRequest();
 		$requestDataEsl = $request->getPost("eslData");
-        // Сырые данные того же AJAX-запроса — единственный надёжный источник
+        // Сырые данные того же AJAX-запроса - единственный надёжный источник
         $requestOrderPost = $request->getPost("order");
         $locationTypeIds = self::getLocationPropertyIds();
         $requestDataLocation = '';
@@ -787,9 +787,9 @@ class ComponentOrder
 		$eslDelivery = array();
 		$delivery = null;
 		// В мультисайте у каждого сайта своя служба с одинаковым CODE=eslogistic (так модуль
-		// их и создаёт на каждом новом сайте) — активных совпадений по всей базе может быть
+		// их и создаёт на каждом новом сайте) - активных совпадений по всей базе может быть
 		// несколько одновременно, и все легитимны. Берём не первую попавшуюся (fetch()), а
-		// ту, чьи профили реально входят в доступные у ЭТОГО заказа $profileIds — иначе при
+		// ту, чьи профили реально входят в доступные у ЭТОГО заказа $profileIds - иначе при
 		// случайном совпадении с чужим сайтом $eslDelivery остаётся пустым, и ниже
 		// (!$deliveryResult) код молча откатывается к исходному списку тарифов вместо
 		// объединённого виджета.
@@ -847,14 +847,14 @@ class ComponentOrder
 					// не создан/не активен профиль в "Калькулятор доставки eShopLogistic".
 					// Раньше в этом случае мы молча подставляли первый попавшийся сконфигурированный
 					// профиль (например СДЭК) через current($eslDelivery), но цену, срок и ПВЗ ниже
-					// брали из данных виджета для выбранной покупателем службы — на чекауте
+					// брали из данных виджета для выбранной покупателем службы - на чекауте
 					// показывались логотип/название одной ТК с ценой и пунктом выдачи другой.
 					// Возврат здесь недопустим: $requestDataEsl хранится в сессии и подставляется
 					// на КАЖДЫЙ рендер чекаута, поэтому return полностью ломал склейку профилей
-					// в один пункт "Калькулятор доставки eShopLogistic" — вместо него на любой
+					// в один пункт "Калькулятор доставки eShopLogistic" - вместо него на любой
 					// стадии показывался сырой список отдельных профилей (СДЭК: курьер, СДЭК: ПВЗ,
 					// Байкал Сервис по отдельности). Вместо прерывания просто забываем невалидный
-					// выбор и идём дальше как при первой загрузке (без данных виджета) — ниже
+					// выбор и идём дальше как при первой загрузке (без данных виджета) - ниже
 					// сработает обычный плейсхолдер "ещё не рассчитано", плюс покажем покупателю
 					// явное сообщение, что выбранная служба недоступна.
 					$requestDataEsl = null;
@@ -900,7 +900,7 @@ class ComponentOrder
         $addressRequarOption = Option::get(Config::MODULE_ID, 'api_address_requar');
         $addressRequarIds = $addressRequarOption ? array_filter(array_map('trim', explode(',', $addressRequarOption))) : [];
         // Поля перебираем в порядке из настройки (это приоритет): первое заполненное
-        // свойство-местоположение даёт город по коду, текстовое поле — по названию.
+        // свойство-местоположение даёт город по коду, текстовое поле - по названию.
         $addressCityName = null;
         $locationTypeIdsStrList = array_map('strval', $locationTypeIds);
         foreach ($addressRequarIds as $reqId) {
@@ -921,12 +921,12 @@ class ComponentOrder
             $cityFirst = $resolved['parsedCity'] ?? [];
         }
         // Текст из поля адреса не распознан как город (например, в настройку добавлен
-        // "Индекс") — берём город из свойства-местоположения, иначе ниже $cityNotFound
+        // "Индекс") - берём город из свойства-местоположения, иначе ниже $cityNotFound
         // убирает доставку eShopLogistic из чекаута целиком.
         if (empty($cityFirst)) {
             $locationValue = self::getFreshOrderPropValue($requestDataLocation, $requestOrderPost, $arUserResult);
             $deliveriesListTo = LocationHandler::getAvailableDeliveriesByLocation($locationValue);
-            // getAvailableDeliveriesByLocation уже вернул распарсенный объект города —
+            // getAvailableDeliveriesByLocation уже вернул распарсенный объект города -
             // повторный запрос Search::getCity не нужен
             $cityFirst = $deliveriesListTo;
         }
@@ -969,7 +969,7 @@ class ComponentOrder
         $cityNotFound = empty($cityFirst);
 
         if ($cityNotFound) {
-            // Город не удалось определить — это происходит и когда сломан/неверен API-ключ
+            // Город не удалось определить - это происходит и когда сломан/неверен API-ключ
             // (LocationHandler ходит в eShopLogistic API). Раньше в этом случае метод доставки
             // всё равно оставался в списке выбранным, с виджетом-заглушкой и ценой по умолчанию
             // 0 -> "бесплатно", что вводит покупателя в заблуждение. Вместо этого просто не
@@ -1043,7 +1043,7 @@ class ComponentOrder
 
 		// В режиме виджета скрытое поле ESHOPLOGISTIC_SHIPPING_METHODS из CalculateHandler
 		// не выводится (результат серверного расчёта отбрасывается), поэтому тариф, выбранный
-		// покупателем в виджете, передаём сами — иначе свойство заказа остаётся пустым и в
+		// покупателем в виджете, передаём сами - иначе свойство заказа остаётся пустым и в
 		// форме выгрузки селект тарифа откатывается на первый пункт списка.
 		if (isset($requestDataEsl['tariff']['code']) && is_scalar($requestDataEsl['tariff']['code'])) {
 			$shippingMethodsValue = \Bitrix\Main\Web\Json::encode(array(
@@ -1068,12 +1068,12 @@ class ComponentOrder
 		} elseif (array_key_exists('price', $requestDataEsl)) {
             // Раньше цену виджета сюда не подставляли (мёртвая ветка: $requestDataEsl['price']
             // проверялся внутри "if (!$requestDataEsl)", где сам $requestDataEsl всегда пуст).
-            // Из-за этого PRICE оставался равен $item['PRICE'] — тому, что вернул классический
+            // Из-за этого PRICE оставался равен $item['PRICE'] - тому, что вернул классический
             // calculate() для CHECKED-профиля, который тут не показывается и может относиться к
             // другой службе, чем выбрана в виджете. С оптимизацией skipRealCalculation() в
             // CalculateHandler (обычный рендер чекаута в режиме виджета не делает реальный расчёт,
-            // раз он всё равно отбрасывается) это стало явной 0 руб. вместо настоящей цены виджета —
-            // сама причина, по которой этот блок здесь появился. Данные виджета — единственный
+            // раз он всё равно отбрасывается) это стало явной 0 руб. вместо настоящей цены виджета -
+            // сама причина, по которой этот блок здесь появился. Данные виджета - единственный
             // источник, которому можно доверять для отображаемой цены в этом режиме.
             $deliveryResult['PRICE'] = $requestDataEsl['price'];
             $deliveryResult['PRICE_FORMATED'] = CurrencyFormat($requestDataEsl['price'], $deliveryResult['CURRENCY']);
@@ -1119,7 +1119,7 @@ class ComponentOrder
 	// а echo доходит до страницы только при обычной загрузке: AJAX-ответ sale.order.ajax
 	// (showAjaxAnswer) делает RestartBuffer и отдаёт JSON. Поэтому выводим их при первой
 	// загрузке всегда, даже если метод ESL сейчас недоступен (например, скрыт ограничением
-	// по выбранной оплате) — иначе после переключения оплаты метод появится по AJAX, а
+	// по выбранной оплате) - иначе после переключения оплаты метод появится по AJAX, а
 	// framev2-script.js упадёт на отсутствующих полях и неинициализированном виджете.
 	private static function printFrameHtmlField($widgetKey, $arUserResult, $arResult)
 	{
@@ -1143,7 +1143,7 @@ class ComponentOrder
         $weightDefault = (int)Option::get(Config::MODULE_ID, 'weight_default', 1);
 
         $widgetKeyAttr = htmlspecialcharsbx((string)$widgetKey, ENT_QUOTES);
-        // sessid в самом URL, а не в теле запроса: виджет — сторонний скрипт api.esplc.ru,
+        // sessid в самом URL, а не в теле запроса: виджет - сторонний скрипт api.esplc.ru,
         // его POST-тело мы не формируем и не контролируем, но URL data-controller задаём сами,
         // так что это единственный способ дать ActionFilter\Csrf на widgetData (см.
         // ajaxhandler.php::configureActions) валидный токен без Authentication (виджет вызывают
@@ -1154,20 +1154,20 @@ class ComponentOrder
         // widgetData проксирует запросы только с ключом, выданным этой сессии
         \Eshoplogistic\Delivery\Controller\AjaxHandler::rememberIssuedWidgetKey((string)$widgetKey);
         // Логика обнаружения зависшего/сломанного виджета и весь связанный с ней JS
-        // живут в install/js/framev2-script.js (см. #eslCalcErrorMsg ниже) — здесь только
+        // живут в install/js/framev2-script.js (см. #eslCalcErrorMsg ниже) - здесь только
         // разметка. #eShopLogisticWidgetCart лежит в #invisibleBlockEsl (display:none, см.
         // framev2-style.css) до открытия попапа, поэтому сообщение об ошибке нельзя
-        // вставлять внутрь него — оно будет не видно пользователю.
+        // вставлять внутрь него - оно будет не видно пользователю.
         $html = "<div id='invisibleBlockEsl'><div id='eShopLogisticWidgetCart' data-key='" . $widgetKeyAttr . "' style='display: block;' data-lazy-load='false' data-controller='/bitrix/services/main/ajax.php?action=eshoplogistic:delivery.api.ajaxhandler.widgetData&sessid=" . $sessidAttr . "' data-v-app></div></div>";
         $html .= "<script src='https://api.esplc.ru/widgets/cart/app.js'></script>";
 
         // Габариты берём тем же резолвером, что и обычный чекаут (Dimensions::resolveForProducts,
-        // приоритет источников настраивается в options.php), а не из $item['DIMENSIONS'] — это
+        // приоритет источников настраивается в options.php), а не из $item['DIMENSIONS'] - это
         // стандартное поле корзины Bitrix, которое само заполняется только из стандартных
         // WIDTH/HEIGHT/LENGTH товара и не знает про кастомные свойства.
-        // ВАЖНО: $item['ID'] в BASKET_ITEMS — это ID строки корзины (b_sale_basket.ID), а не
+        // ВАЖНО: $item['ID'] в BASKET_ITEMS - это ID строки корзины (b_sale_basket.ID), а не
         // товара/предложения (см. sale.order.ajax/class.php: $arElementId[] = $arBasketItem["PRODUCT_ID"],
-        // отдельное поле). Резолвер должен получать именно PRODUCT_ID — иначе он ищет
+        // отдельное поле). Резолвер должен получать именно PRODUCT_ID - иначе он ищет
         // несуществующий элемент и всегда падает на дефолт (это и было причиной "габариты
         // всегда 0" при заполненном кастомном свойстве).
         $productIds = array_map(static function ($item) { return (int)$item['PRODUCT_ID']; }, $arResult['BASKET_ITEMS']);
@@ -1207,7 +1207,7 @@ class ComponentOrder
 		$senderCities = self::getWidgetSenderCityOptions();
 		if ($senderCities) {
 			$jsonValueSenderCities = htmlspecialcharsbx(\Bitrix\Main\Web\Json::encode($senderCities), ENT_QUOTES);
-			// Город, выбранный раньше (данные виджета в сессии) — чтобы после перезагрузки
+			// Город, выбранный раньше (данные виджета в сессии) - чтобы после перезагрузки
 			// страницы список в окне виджета совпадал с городом, от которого считается цена.
 			$session = Main\Application::getInstance()->getSession();
 			$savedData = $session->has('dataEsl') ? json_decode((string)$session->get('dataEsl'), true) : null;
@@ -1220,8 +1220,8 @@ class ComponentOrder
 	}
 
 	/** Варианты выбора "Город отправки" в окне виджета (как в МС, sender-address-pvz-multi):
-	 * первым — город из ЛК eShopLogistic (fias пустой, если API его не вернул), затем
-	 * города из настроек модуля. Пустой массив — список в настройках не задан, выбор не нужен.
+	 * первым - город из ЛК eShopLogistic (fias пустой, если API его не вернул), затем
+	 * города из настроек модуля. Пустой массив - список в настройках не задан, выбор не нужен.
 	 * @return array<int, array{fias:string, name:string}>
 	 */
 	public static function getWidgetSenderCityOptions()
@@ -1247,12 +1247,12 @@ class ComponentOrder
 		return count($options) > 1 ? $options : array();
 	}
 
-	/** Профилей одной службы может быть несколько — по одному на город отправки (параметр
+	/** Профилей одной службы может быть несколько - по одному на город отправки (параметр
 	 * "Город-отправитель", Helpers\SenderCities). findDeliveryByName() находит любой из них
 	 * по CODE; здесь выбираем тот, чей город совпадает с выбранным в окне виджета (для города
-	 * из ЛК — профиль "По умолчанию"), чтобы название доставки в чекауте и заказе
-	 * соответствовало складу, от которого посчитана цена. Нет подходящего — оставляем найденный.
-	 * @param array $profiles профили с CONFIG, ключ — ID
+	 * из ЛК - профиль "По умолчанию"), чтобы название доставки в чекауте и заказе
+	 * соответствовало складу, от которого посчитана цена. Нет подходящего - оставляем найденный.
+	 * @param array $profiles профили с CONFIG, ключ - ID
 	 * @param array $found профиль, найденный findDeliveryByName()
 	 * @param array $widgetData данные виджета (eslData)
 	 * @return array

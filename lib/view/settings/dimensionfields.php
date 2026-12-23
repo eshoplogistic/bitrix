@@ -66,7 +66,7 @@ $settingsCssVer = @filemtime($_SERVER['DOCUMENT_ROOT'] . $settingsCssPath) ?: '1
     (function () {
         // data-атрибуты вместо инлайновых onclick с интерполяцией названия свойства:
         // htmlspecialcharsbx() по умолчанию не экранирует одинарные кавычки (ENT_COMPAT),
-        // а название свойства — не полностью доверенные данные (задаётся в админке
+        // а название свойства - не полностью доверенные данные (задаётся в админке
         // инфоблоков произвольным пользователем с правом W). Один делегированный
         // обработчик и .getAttribute() снимают этот риск инъекции целиком.
         var axis = document.getElementById('esl-dimfield-root').getAttribute('data-axis');

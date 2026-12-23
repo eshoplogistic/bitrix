@@ -113,7 +113,7 @@ class AdminDelivery extends Controller
             $payment = self::paymentType($order);
 
             // Город отправки, от которого посчитана текущая доставка: выбранный в окне виджета
-            // при оформлении (sender_fias, пусто — город из ЛК), иначе параметр профиля.
+            // при оформлении (sender_fias, пусто - город из ЛК), иначе параметр профиля.
             if (array_key_exists('sender_fias', $methods)) {
                 $from = (string)$methods['sender_fias'];
             } else {
@@ -122,7 +122,7 @@ class AdminDelivery extends Controller
             }
             $senders = ComponentOrder::getWidgetSenderCityOptions();
             if ($senders && !SenderCities::getByFias($from)) {
-                // Первый вариант списка — город из ЛК eShopLogistic
+                // Первый вариант списка - город из ЛК eShopLogistic
                 $from = $senders[0]['fias'];
             }
 
@@ -179,7 +179,7 @@ class AdminDelivery extends Controller
         });
     }
 
-    /** data-controller виджета: отвечает сырым ответом API, как AjaxHandler::widgetDataAction —
+    /** data-controller виджета: отвечает сырым ответом API, как AjaxHandler::widgetDataAction -
      * обёртка Bitrix {status, data} виджету не нужна. orderId/token/sessid приходят в URL
      * (его задаёт admin-delivery.js), тело POST формирует сам виджет.
      */
@@ -198,7 +198,7 @@ class AdminDelivery extends Controller
             $params = $request->getPostList()->toArray();
             unset($params['method'], $params['sessid']);
 
-            // Виджет шлёт ключ как "<key>:<суффикс>" — суффикс сохраняем, чужой ключ не пропускаем.
+            // Виджет шлёт ключ как "<key>:<суффикс>" - суффикс сохраняем, чужой ключ не пропускаем.
             $widgetKey = self::widgetKey($order);
             $requestKey = is_string($params['key'] ?? null) ? $params['key'] : '';
             $params['key'] = explode(':', $requestKey)[0] === $widgetKey ? $requestKey : $widgetKey;
@@ -208,7 +208,7 @@ class AdminDelivery extends Controller
             }
 
             if ($method === 'widget/calculation') {
-                // ApiQuery делает stripslashes() над offers — экранируем, как POST витрины.
+                // ApiQuery делает stripslashes() над offers - экранируем, как POST витрины.
                 $params['offers'] = addslashes(Json::encode($context['offers']));
                 $params['payment'] = $context['payment'];
             }
@@ -278,7 +278,7 @@ class AdminDelivery extends Controller
 
             $props = $order->getPropertyCollection();
 
-            // Местоположение — до смены службы и цены: от него зависят налоги и связанные свойства.
+            // Местоположение - до смены службы и цены: от него зависят налоги и связанные свойства.
             $location = $props->getDeliveryLocation();
             if ($location) {
                 $locationCode = self::findLocationCode($selection['city'], $selection['region']);
@@ -301,7 +301,7 @@ class AdminDelivery extends Controller
             } else {
                 self::setProperty($props, 'ESHOPLOGISTIC_PVZ', '');
                 // Dostavista считает и выгружает по своему полю полного адреса; у остальных служб
-                // оно должно быть пустым — иначе форма выгрузки возьмёт его вместо "Адреса".
+                // оно должно быть пустым - иначе форма выгрузки возьмёт его вместо "Адреса".
                 $isAddressSet = self::setProperty($props, 'ADDRESS', $address);
                 if (!$isAddressSet && ($addressProp = $props->getAddress())) {
                     $addressProp->setValue($address);
@@ -332,7 +332,7 @@ class AdminDelivery extends Controller
             if (!$r->isSuccess()) {
                 throw new \RuntimeException(implode('; ', $r->getErrorMessages()));
             }
-            // Название — как при оформлении (sale.order.ajax): у профиля вместе с родительской службой
+            // Название - как при оформлении (sale.order.ajax): у профиля вместе с родительской службой
             $deliveryService = Sale\Delivery\Services\Manager::getObjectById((int)$profile['ID']);
             if ($deliveryService) {
                 $shipment->setField('DELIVERY_NAME', $deliveryService->isProfile() ? $deliveryService->getNameWithParent() : $deliveryService->getName());
@@ -481,7 +481,7 @@ class AdminDelivery extends Controller
         return [];
     }
 
-    /** Товары заказа в формате offers виджета — тем же кодом, что и расчёт профилей доставки */
+    /** Товары заказа в формате offers виджета - тем же кодом, что и расчёт профилей доставки */
     private static function offers(Sale\Order $order): array
     {
         $offers = Json::decode(OrderHandler::getCurrentBasketItems($order->getBasket()));
@@ -741,7 +741,7 @@ class AdminDelivery extends Controller
     }
 
     /** Активный профиль доставки модуля для службы и типа доставки. Профилей одной службы может
-     * быть несколько — по одному на город отправки (см. ComponentOrder::findProfileBySenderCity).
+     * быть несколько - по одному на город отправки (см. ComponentOrder::findProfileBySenderCity).
      */
     private static function findProfile(string $service, string $mode, string $from): ?array
     {
@@ -783,7 +783,7 @@ class AdminDelivery extends Controller
     }
 
     /** Код местоположения Bitrix для населённого пункта из поиска eShopLogistic: по названию,
-     * при нескольких совпадениях — по региону среди родителей. null — однозначно не найдено.
+     * при нескольких совпадениях - по региону среди родителей. null - однозначно не найдено.
      */
     private static function findLocationCode(string $city, string $region): ?string
     {

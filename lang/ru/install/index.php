@@ -13,4 +13,5 @@ $MESS["ESHOP_LOGISTIC_METHODS_ORDER_PROPERTY_NAME"] = "EShopLogistic данны�
 $MESS["ESHOP_LOGISTIC_METHODS_ORDER_PROPERTY_DESC"] = "";
 $MESS["ESHOP_LOGISTIC_CHOSE_FRAME_ORDER_PROPERTY_NAME"] = "EShopLogistic выбор в виджете";
 $MESS["ESHOP_LOGISTIC_CHOSE_FRAME_ORDER_PROPERTY_DESC"] = "Служебное: способ доставки, выбранный покупателем в виджете";
+$MESS["ESHOP_LOGISTIC_INSTALL_ERROR_VERSION"] = "Для установки модуля нужна версия главного модуля (main) 16.00.28 или новее. Обновите платформу 1С-Битрикс и повторите установку.";
 ?>

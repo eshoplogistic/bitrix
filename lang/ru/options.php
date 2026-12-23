@@ -72,7 +72,7 @@ $MESS["ESHOP_LOGISTIC_OPTIONS_COLLAPSE_ALL"] = "Свернуть всё";
 $MESS["ESHOP_LOGISTIC_OPTIONS_TAB2_NAME"] = "Описание установки";
 
 $MESS['ESHOP_LOGISTIC_OPTIONS_INSTALL_TITLE'] = 'Настройка модуля';
-$MESS['ESHOP_LOGISTIC_OPTIONS_INSTALL_PATH'] = 'Настройки → Настройки продукта → Настройки модулей → Калькулятор доставки eShopLogistic';
+$MESS['ESHOP_LOGISTIC_OPTIONS_INSTALL_PATH'] = 'Настройки » Настройки продукта » Настройки модулей » Калькулятор доставки eShopLogistic';
 $MESS['ESHOP_LOGISTIC_OPTIONS_INSTALL_STEPS'] = [
     'Возьмите ключ API в личном кабинете eShopLogistic и укажите его в настройках модуля. После успешной авторизации появятся статус и баланс учётной записи.',
     'Если используете поиск ПВЗ на Яндекс Картах, укажите ключ API Яндекса. Статистика использования доступна в кабинете Яндекса.',
@@ -81,7 +81,7 @@ $MESS['ESHOP_LOGISTIC_OPTIONS_INSTALL_STEPS'] = [
 $MESS['ESHOP_LOGISTIC_OPTIONS_INSTALL_OPEN'] = 'Открыть настройки модуля';
 
 $MESS['ESHOP_LOGISTIC_OPTIONS_SETTING_TITLE'] = 'Настройка службы доставки';
-$MESS['ESHOP_LOGISTIC_OPTIONS_SETTING_PATH'] = 'Магазин → Службы доставки';
+$MESS['ESHOP_LOGISTIC_OPTIONS_SETTING_PATH'] = 'Магазин » Службы доставки';
 $MESS['ESHOP_LOGISTIC_OPTIONS_SETTING_STEPS'] = [
     'В меню «Добавить» выберите «Калькулятор доставки eShopLogistic» и сохраните службу.',
     'Откройте вкладку «Профили» и нажмите «Добавить профиль». Выберите перевозчиков, которые должны отображаться при оформлении заказа.',
@@ -108,7 +108,7 @@ $MESS["ESHOP_LOGISTIC_OPTIONS_S_UID_KIT"] = "Название профиля о�
 $MESS["ESHOP_LOGISTIC_OPTIONS_S_UID_KIT_HINT"] = "Доступен в личном кабинете Кит";
 $MESS["ESHOP_LOGISTIC_OPTIONS_S_UID_DELLINE_HINT"] = "Выберите заказчика из списка контрагентов, доступных по учётным данным Деловых Линий.";
 $MESS["ESHOP_LOGISTIC_OPTIONS_S_UID_DELLINE_HINT_EMPTY"] = "Список заказчиков недоступен. Проверьте учётные данные Деловых Линий в кабинете eShopLogistic.";
-$MESS["ESHOP_LOGISTIC_OPTIONS_S_UID_DELLINE_DEFAULT"] = "— Брать из общих настроек —";
+$MESS["ESHOP_LOGISTIC_OPTIONS_S_UID_DELLINE_DEFAULT"] = "- Брать из общих настроек -";
 $MESS["ESHOP_LOGISTIC_OPTIONS_S_UID_DELLINE_SAVED"] = "Сохранённый заказчик (#UID#)";
 $MESS["ESHOP_LOGISTIC_OPTIONS_TKD_COMMENT_DELLINE"] = "Комментарий к заказу по умолчанию";
 $MESS["ESHOP_LOGISTIC_OPTIONS_S_POSTRF"] = "Код терминала (Почта России)";
@@ -249,7 +249,7 @@ $MESS["ESHOP_LOGISTIC_OPTIONS_TKD_IDENTITY_NUMBER_PECOM"] = "Номер";
 $MESS["ESHOP_LOGISTIC_OPTIONS_TKD_IDENTITY_DATE_PECOM"] = "Дата выдачи";
 $MESS["ESHOP_LOGISTIC_OPTIONS_TKD_IDENTITY_FIRST_NAME_PECOM"] = "Имя";
 // Раньше значения этих двух были перепутаны местами (LAST_NAME содержал "Отчество",
-// PATRONYMIC — "Фамилия") — сверка с МС (sender-last-name-pecom/sender-patronymic-pecom
+// PATRONYMIC - "Фамилия") - сверка с МС (sender-last-name-pecom/sender-patronymic-pecom
 // в Iframe.php) заодно вскрыла и эту путаницу.
 $MESS["ESHOP_LOGISTIC_OPTIONS_TKD_IDENTITY_LAST_NAME_PECOM"] = "Фамилия";
 $MESS["ESHOP_LOGISTIC_OPTIONS_TKD_IDENTITY_PATRONYMIC_PECOM"] = "Отчество";
@@ -304,7 +304,7 @@ $MESS["ESHOP_LOGISTIC_OPTIONS_AFTER_EXPORT"] = "После выгрузки в �
 $MESS["ESHOP_LOGISTIC_OPTIONS_TKD_RECEIVER_OPF"] = "ОПФ получателя (для юр. лиц)";
 $MESS["ESHOP_LOGISTIC_OPTIONS_TKD_PRINT_COUNT_YANDEX"] = "Количество наклеек на странице";
 $MESS["ESHOP_LOGISTIC_OPTIONS_TKD_PRINT_COUNTS_YANDEX"] = [
-    '' => '— Не выбрано —',
+    '' => '- Не выбрано -',
     'one' => 'Одна наклейка на странице',
     'many' => 'Максимум наклеек на странице',
 ];

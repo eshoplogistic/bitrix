@@ -38,7 +38,7 @@ foreach ($propertyCollection as $propertyItem) {
 
 $unloading = new Unloading();
 $status = $unloading->infoOrder($ID);
-// Заявка ждала подтверждения ТК (ПЭК) — подтверждение пришло, снимаем флаг и сохраняем номер/статус.
+// Заявка ждала подтверждения ТК (ПЭК) - подтверждение пришло, снимаем флаг и сохраняем номер/статус.
 if (is_array($status['data'] ?? null) && Unloading::isExportConfirmed($status['data']) && $unloading->getPendingConfirmation($ID)) {
     $unloading->clearPendingConfirmation($ID);
     $unloading->saveStatusAnswer($ID, $status['data']);
@@ -49,7 +49,7 @@ $isError = false;
 $errorMessage = '';
 $rows = [];
 
-// Ошибки ТК (например, DPD) приходят в data.errors, errors или state.errors — показываем
+// Ошибки ТК (например, DPD) приходят в data.errors, errors или state.errors - показываем
 // их текст вместо пустого статуса (WP 3.2.12).
 $statusErrors = array_merge(
     (array)($status['data']['errors'] ?? []),
@@ -75,7 +75,7 @@ if (isset($status['data']['messages'])) {
 }
 
 // Для служб с асинхронным подтверждением (например, ПЭК) отсутствие данных сразу
-// после выгрузки — это ожидаемое состояние, а не ошибка.
+// после выгрузки - это ожидаемое состояние, а не ошибка.
 if ($isError && !$statusErrorMessages && !empty($shippingMethods['pending_confirmation'])) {
     $isError = false;
     $rows[] = [Loc::GetMessage("ESHOP_LOGISTIC_VIEW_CHECKSTATUS_INFO_NOW"), Loc::GetMessage("ESHOP_LOGISTIC_VIEW_CHECKSTATUS_PENDING")];

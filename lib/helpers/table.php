@@ -28,7 +28,7 @@ class Table
         );
     }
 
-    /** Единицы измерения колонок — выводятся в заголовке после названия (", руб", ", см"). */
+    /** Единицы измерения колонок - выводятся в заголовке после названия (", руб", ", см"). */
     function get_column_units()
     {
         return array(
@@ -45,13 +45,13 @@ class Table
         $this->items = $items;
     }
 
-    /** Таблица мест — своя разметка (<table class="esl-places-table">), а не строки внутри
+    /** Таблица мест - своя разметка (<table class="esl-places-table">), а не строки внутри
      * административной table.edit-table, как в остальных вкладках формы. Порт вида и разметки
-     * из wp-content/plugins/eshoplogisticru/views/unloading-form.php (секция content4) —
+     * из wp-content/plugins/eshoplogisticru/views/unloading-form.php (секция content4) -
      * тот же набор колонок/классов, чтобы кнопка "Добавить"/удаление строки/переиндексация
      * products[N][...] после удаления работали идентично (см. eslPlacesRenumber в
      * install/js/admin.js). Разметка новой (добавляемой кнопкой) строки строится в JS
-     * (eslBuildPlaceRow), а не серверным <template>/скрытой table — на инсталляциях с
+     * (eslBuildPlaceRow), а не серверным <template>/скрытой table - на инсталляциях с
      * AJAX-подгрузкой вкладок браузер терял инертность вложенной разметки, и лишняя строка
      * просачивалась в живой DOM, сбивая нумерацию мест.
      */

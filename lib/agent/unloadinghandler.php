@@ -21,23 +21,23 @@ use Eshoplogistic\Delivery\Helpers\ShippingHelper;
 class UnloadingHandler
 {
     // Агент обязан успевать вернуть строку переустановки. Если PHP убивает его по
-    // max_execution_time (агенты на хитах — обычно 30-60 с), ядро не сдвигает NEXT_EXEC
-    // и снимает блокировку через CAgent::LOCK_TIME (600 с) — агент перезапускается на
+    // max_execution_time (агенты на хитах - обычно 30-60 с), ядро не сдвигает NEXT_EXEC
+    // и снимает блокировку через CAgent::LOCK_TIME (600 с) - агент перезапускается на
     // ближайшем хите каждые 10 минут и каждый раз заново опрашивает те же заказы.
     // На проде это давало ~110 запросов к API каждые 10 минут (~16 000 в сутки).
     const TIME_BUDGET = 20;
 
-    // Статус у ТК заказов старше этого срока практически не меняется — не опрашиваем их
+    // Статус у ТК заказов старше этого срока практически не меняется - не опрашиваем их
     // ежедневно бесконечно (раньше без фильтра статусов опрашивались все заказы магазина).
     const MAX_ORDER_AGE_DAYS = 90;
 
     // ID заказа, на котором прервался прошлый запуск (порции идут от новых к старым);
-    // 0 — начать сначала.
+    // 0 - начать сначала.
     const OPTION_CURSOR = 'agent_unloading_cursor';
 
     // Заказ, по которому API раз за разом отвечает ошибкой (удалён в кабинете ТК, неверный
     // логин/пароль службы в кабинете eShopLogistic и т.п.), после стольких ошибок подряд
-    // больше не опрашивается — иначе запрос по нему уходил бы каждый день
+    // больше не опрашивается - иначе запрос по нему уходил бы каждый день
     // до MAX_ORDER_AGE_DAYS. Счётчик привязан к содержимому ESHOPLOGISTIC_SHIPPING_METHODS:
     // повторная выгрузка заказа меняет свойство и сбрасывает счётчик.
     const MAX_FAILED_POLLS = 3;
@@ -60,7 +60,7 @@ class UnloadingHandler
         $cursor = (int)Option::get(Config::MODULE_ID, self::OPTION_CURSOR, 0);
         $candidates = self::getCandidateOrders($cursor);
         $failures = self::loadFailures();
-        // Изменения счётчиков этого запуска (ID заказа => запись или null — удалить). В конце
+        // Изменения счётчиков этого запуска (ID заказа => запись или null - удалить). В конце
         // применяются к заново прочитанной опции, а не перезаписывают её целиком: иначе
         // "Возобновить синхронизацию", нажатое менеджером во время запуска, затиралось бы.
         $failureChanges = array();
@@ -126,7 +126,7 @@ class UnloadingHandler
                     'hash' => $propertyHash,
                     'count' => ($failures[$orderId]['count'] ?? 0) + 1,
                     // Для сообщения в заказе (см. Unloading::orderInfoBlockShow): ошибка
-                    // авторизации службы — не повод сбрасывать выгрузку, заказ у ТК может быть.
+                    // авторизации службы - не повод сбрасывать выгрузку, заказ у ТК может быть.
                     'credentials' => isset($status['errors']['credentials']),
                     'error' => self::errorText($status['errors'] ?? ($status['http_status_message'] ?? '')),
                 );
@@ -136,13 +136,13 @@ class UnloadingHandler
                 $result['updateStatus'] = $unloading->updateStatusById($status['data'], $orderId);
 
                 // Трек/номер у служб с асинхронным подтверждением (например, ПЭК) мог не
-                // прийти сразу при создании заказа — как только он появился, снимаем флаг
+                // прийти сразу при создании заказа - как только он появился, снимаем флаг
                 // "ожидает подтверждения", выставленный в params_delivery_init().
                 $confirmed = Unloading::isExportConfirmed($status['data']);
                 if ($confirmed && $unloading->getPendingConfirmation($orderId)) {
                     $unloading->clearPendingConfirmation($orderId);
                 }
-                // ПЭК, Байкал Сервис и DPD присылают номер/статус асинхронно — сохраняем их в
+                // ПЭК, Байкал Сервис и DPD присылают номер/статус асинхронно - сохраняем их в
                 // заказ, чтобы он показывался без повторной выгрузки (как в WP 3.2.07/3.2.12).
                 if ($confirmed && in_array($serviceSlug, ['pecom', 'baikal', 'dpd'], true)) {
                     $unloading->saveStatusAnswer($orderId, $status['data']);
@@ -170,7 +170,7 @@ class UnloadingHandler
                 $failures[$orderId] = $failure;
             }
         }
-        // Полный список кандидатов есть только у запуска с начала — тогда же убираем счётчики
+        // Полный список кандидатов есть только у запуска с начала - тогда же убираем счётчики
         // заказов, которые из опроса выпали сами (старше срока, сменили статус, сброшена выгрузка).
         if ($cursor === 0) {
             $failures = array_intersect_key($failures, $candidates);
@@ -184,7 +184,7 @@ class UnloadingHandler
 
     /** Отключён ли опрос статуса заказа после MAX_FAILED_POLLS ошибок подряд
      * @param int $orderId
-     * @return array|null null — опрос работает; иначе ['credentials' => bool, 'error' => string]
+     * @return array|null null - опрос работает; иначе ['credentials' => bool, 'error' => string]
      */
     public static function getPollingBan($orderId)
     {
@@ -194,7 +194,7 @@ class UnloadingHandler
             return null;
         }
 
-        // Повторная выгрузка или сброс меняют свойство — тогда метка уже недействительна,
+        // Повторная выгрузка или сброс меняют свойство - тогда метка уже недействительна,
         // даже если агент ещё не успел её убрать.
         $row = OrderPropsValueTable::getList(array(
             'filter' => array('=ORDER_ID' => $orderId, '=CODE' => 'ESHOPLOGISTIC_SHIPPING_METHODS'),
@@ -210,7 +210,7 @@ class UnloadingHandler
         );
     }
 
-    /** Снимает метку "не опрашивать" с заказа — агент снова опросит его на следующем запуске
+    /** Снимает метку "не опрашивать" с заказа - агент снова опросит его на следующем запуске
      * @param int $orderId
      */
     public static function liftPollingBan($orderId)
@@ -238,8 +238,8 @@ class UnloadingHandler
         return is_array($failures) ? $failures : array();
     }
 
-    /** JSON_UNESCAPED_UNICODE — кириллица ошибок иначе кодируется \uXXXX (6 байт на символ):
-     * на сотне заказов это сотни КБ, а на старых установках b_option.VALUE — TEXT (64 КБ),
+    /** JSON_UNESCAPED_UNICODE - кириллица ошибок иначе кодируется \uXXXX (6 байт на символ):
+     * на сотне заказов это сотни КБ, а на старых установках b_option.VALUE - TEXT (64 КБ),
      * обрезанный JSON не разбирается и все метки разом теряются.
      * @param array $failures
      */
@@ -248,7 +248,7 @@ class UnloadingHandler
         Option::set(Config::MODULE_ID, self::OPTION_FAILURES, json_encode($failures, JSON_UNESCAPED_UNICODE));
     }
 
-    /** Ошибки API одной строкой — хранится в опции, поэтому с ограничением длины
+    /** Ошибки API одной строкой - хранится в опции, поэтому с ограничением длины
      * @param mixed $errors
      * @return string
      */
@@ -266,7 +266,7 @@ class UnloadingHandler
         return mb_substr(implode('; ', $flat), 0, 150);
     }
 
-    /** Бюджет времени на один запуск — с запасом от max_execution_time хита
+    /** Бюджет времени на один запуск - с запасом от max_execution_time хита
      * @return int секунды
      */
     private static function getTimeBudget()
@@ -283,7 +283,7 @@ class UnloadingHandler
     /** ID заказов, которые действительно выгружены в ТК (в ESHOPLOGISTIC_SHIPPING_METHODS
      * есть ответ ТК или флаг ожидания подтверждения), от новых к старым. Раньше агент
      * опрашивал API по каждому заказу с доставкой модуля, даже никогда не выгружавшемуся.
-     * @param int $cursor обрабатывать только заказы с ID меньше этого (0 — без ограничения)
+     * @param int $cursor обрабатывать только заказы с ID меньше этого (0 - без ограничения)
      * @return array ID заказа => md5 значения ESHOPLOGISTIC_SHIPPING_METHODS
      */
     private static function getCandidateOrders($cursor)

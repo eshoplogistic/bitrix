@@ -51,7 +51,7 @@ class AjaxHandler extends Controller
             ],
             'widgetData' => [
                 // Анонимный read-only прокси: только методы из WIDGET_ALLOWED_METHODS (без
-                // widget/send) и только с ключом, выданным сессии (isIssuedWidgetKey) —
+                // widget/send) и только с ключом, выданным сессии (isIssuedWidgetKey) -
                 // Authentication невозможен (виджет вызывается неавторизованными посетителями
                 // витрины), но CSRF-токен добавлен: componentorder.php кладёт bitrix_sessid()
                 // прямо в URL data-controller (?sessid=...), который виджет использует как есть
@@ -152,7 +152,7 @@ class AjaxHandler extends Controller
     }
 
     /** Поиск города или региона для зоны склада ("Наличие на складах" в настройках модуля,
-     * options.php eslStockStoresField) — по местоположениям Битрикса.
+     * options.php eslStockStoresField) - по местоположениям Битрикса.
      * @param string $query
      * @return array|null
      */
@@ -209,18 +209,18 @@ class AjaxHandler extends Controller
         $pvz = array();
         if(!$profileId || !$locationCode) return $pvz;
 
-        // Если передано текстовое поле — пробуем найти город.
+        // Если передано текстовое поле - пробуем найти город.
         // Если поле содержит полный адрес (например «Тверь, ул. Оснабрюкская, 36»),
         // извлекаем город из первой части до запятой.
         if ($isAddressName) {
             $resolved = LocationHandler::resolveCityFromText($locationCode);
             if (empty($resolved)) {
-                // Город не найден — если есть fallback (bitrix location code), используем его
+                // Город не найден - если есть fallback (bitrix location code), используем его
                 if ($fallbackLocationCode) {
                     $locationCode = $fallbackLocationCode;
                     $isAddressName = 0;
                 } else {
-                    // Город не найден и fallback отсутствует — возвращаем пустой массив
+                    // Город не найден и fallback отсутствует - возвращаем пустой массив
                     return [$pvz];
                 }
             } else {
@@ -237,7 +237,7 @@ class AjaxHandler extends Controller
         if($profile = $rsDelivery->fetch()) {
             $profileClass = self::getProfileClassByCode($profile['CODE']);
         } else {
-            // Неизвестный/неактивный profileId — нет профиля, для которого искать ПВЗ.
+            // Неизвестный/неактивный profileId - нет профиля, для которого искать ПВЗ.
             return [$pvz];
         }
 
@@ -284,7 +284,7 @@ class AjaxHandler extends Controller
     /** Методы api.esplc.ru, которые виджет корзины (widgets/cart, см. componentorder.php::frameHtmlField)
      * реально запрашивает через data-controller. widget/send (создание заявки у перевозчика) сюда
      * сознательно не входит: заказ в режиме виджета оформляет Bitrix, виджет корзины submitOrder
-     * не вызывает, а анонимный прокси для создания заявок от имени сайта — это обход аутентификации
+     * не вызывает, а анонимный прокси для создания заявок от имени сайта - это обход аутентификации
      * (любые проверки Origin/сессии тут подконтрольны самому вызывающему).
      */
     private const WIDGET_ALLOWED_METHODS = [
@@ -375,7 +375,7 @@ class AjaxHandler extends Controller
     private const WIDGET_KEY_SESSION = 'esl_widget_key';
 
     /** Запоминает в сессии ключ виджета, который сервер сам отдал в разметку чекаута
-     * (componentorder.php::frameHtmlField). widgetData проксирует только запросы с этим ключом —
+     * (componentorder.php::frameHtmlField). widgetData проксирует только запросы с этим ключом -
      * прокси нельзя использовать с произвольным чужим key.
      * @param string $widgetKey
      */
@@ -385,7 +385,7 @@ class AjaxHandler extends Controller
     }
 
     /** Ключ из запроса (для widget/calculation виджет шлёт его как "<key>:<суффикс>") совпадает
-     * с ключом, выданным этой сессии. Запрос без key пропускается — API без ключа ничего не отдаст.
+     * с ключом, выданным этой сессии. Запрос без key пропускается - API без ключа ничего не отдаст.
      * @param Request $request
      * @return bool
      */
@@ -408,7 +408,7 @@ class AjaxHandler extends Controller
     }
 
     /** widgetData has no Authentication filter (it's called anonymously by the api.esplc.ru
-     * widget script embedded on storefront pages) but does have Csrf (see configureActions() —
+     * widget script embedded on storefront pages) but does have Csrf (see configureActions() -
      * componentorder.php embeds bitrix_sessid() as a query param in the data-controller URL the
      * widget is given, so check_bitrix_sessid() finds it merged into the request regardless of
      * what the vendor script's own POST body contains). Origin/Referer below is additional
@@ -564,7 +564,7 @@ class AjaxHandler extends Controller
 
     /** Форма выгрузки заказа не задаёт checkbox'ам атрибут value, поэтому браузер шлёт для
      * отмеченных полей литеральную строку "on" (как и в МС). В МС это нормализуется на клиенте
-     * (assets/js/script.js: serializeForm(), val === 'on' ? '1' : val) перед отправкой — у нас
+     * (assets/js/script.js: serializeForm(), val === 'on' ? '1' : val) перед отправкой - у нас
      * форма отправляется через raw FormData без такой нормализации, поэтому делаем то же самое
      * здесь, один раз для всего запроса, чтобы "on" не улетал в API как есть (order[costly],
      * order[packing], lift, complement[...] и т.д.).
@@ -605,7 +605,7 @@ class AjaxHandler extends Controller
         if (isset($result['errors'])) {
             // http_status_message описывает HTTP-статус САМОГО запроса к API, а не бизнес-
             // результат: часть ошибок (например неподтверждённый трек-номер СДЭК, см.
-            // params_delivery_init) — это наше решение считать выгрузку неуспешной при
+            // params_delivery_init) - это наше решение считать выгрузку неуспешной при
             // формально успешном (200/"OK") ответе API. Показывать в этом случае "OK" как
             // заголовок ошибки было бы противоречиво, поэтому передаём его фронту только
             // когда сам HTTP-статус запроса действительно означает сбой.

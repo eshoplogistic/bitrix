@@ -81,7 +81,7 @@ class ExportFileds {
         return $date->format('Y-m-d');
     }
 
-    /** Форма выгрузки рендерит <select> без атрибута selected — браузер сам выбирает первый
+    /** Форма выгрузки рендерит <select> без атрибута selected - браузер сам выбирает первый
      * пункт. Чтобы значение из настроек ТК по умолчанию реально было выбрано в форме,
      * переносим его на первое место в списке значений.
      * @param array $values
@@ -108,7 +108,7 @@ class ExportFileds {
     /**
      * Организационно-правовые формы контрагента Деловых линий (uid => подпись).
      * Общий список для options.php и формы выгрузки; подписи в lang-файле, а не
-     * литералами — пакет модуля в cp1251, и вне lang/ Маркетплейс его не перекодирует.
+     * литералами - пакет модуля в cp1251, и вне lang/ Маркетплейс его не перекодирует.
      * @return array
      */
     public static function dellineCounteragentForms()
@@ -181,8 +181,8 @@ class ExportFileds {
         return [0 => Loc::getMessage('ESHOP_LOGISTIC_HELPERS_SELECT_NONE')] + self::receiverOpfForms('delline');
     }
 
-    /** ОПФ получателя Байкал Сервиса — из справочника API (services.baikal — код ОПФ у ТК),
-     * как в WP 3.2.15 и МС; при сбое API — статичный список из lang-файла.
+    /** ОПФ получателя Байкал Сервиса - из справочника API (services.baikal - код ОПФ у ТК),
+     * как в WP 3.2.15 и МС; при сбое API - статичный список из lang-файла.
      * @return array
      */
     public static function baikalReceiverForms(): array
@@ -194,8 +194,8 @@ class ExportFileds {
         return array('' => Loc::getMessage('ESHOP_LOGISTIC_HELPERS_SELECT_NONE')) + $forms;
     }
 
-    /** Справочник ОПФ (service/opf), отфильтрованный по службе доставки. Ключ — для
-     * Деловых линий ID записи справочника, для остальных — код ОПФ у ТК (services.{service}).
+    /** Справочник ОПФ (service/opf), отфильтрованный по службе доставки. Ключ - для
+     * Деловых линий ID записи справочника, для остальных - код ОПФ у ТК (services.{service}).
      * @param string $service
      * @return array
      */
@@ -242,7 +242,7 @@ class ExportFileds {
         if ($code !== '') {
             $label = $tariff['name'] ?? $code;
             if ($carrier === 'dpd') {
-                // У DPD в заказе может быть сохранено служебное название тарифа — показываем
+                // У DPD в заказе может быть сохранено служебное название тарифа - показываем
                 // название из справочника тарифов, если код в нём есть (WP 3.2.12).
                 $response = Tariffs::sendExport($carrier);
                 $label = (string)($response['data'][$code] ?? $label);
@@ -565,7 +565,7 @@ class ExportFileds {
             $produce_date = self::shipmentDate();
 
             // Как в WP 3.2.08: отправитель передаётся контрагентом (ОПФ/наименование/ИНН
-            // + контактное лицо), заказчик перевозки (requester) — только из настроек
+            // + контактное лицо), заказчик перевозки (requester) - только из настроек
             // (см. Unloading::defaultFieldApiCreate). Тип получателя и его документы/ИНН
             // заполняются по заказу, а не из настроек ТК.
             $result = array(
@@ -645,7 +645,7 @@ class ExportFileds {
 
         if ( $name === 'pecom' ) {
             // Характер груза берётся из настроек ТК на сервере (Unloading::defaultFieldApiCreate),
-            // дата передачи груза по умолчанию не подставляется — как в WP 3.2.06.
+            // дата передачи груза по умолчанию не подставляется - как в WP 3.2.06.
             $result = array(
                 'sender[identity]' => array(
                     'type||select||' . Loc::getMessage('ADDFIELDS_PECOM_SENDER_ENTITY') => self::moveToFront(
@@ -674,8 +674,8 @@ class ExportFileds {
                     'company||text||' . Loc::GetMessage("ADDFIELDS_COMPANY_PECOM_RECEIVER") => '',
                 ),
                 'receiver[identity]' => array(
-                    // Тип получателя (1 — юрлицо, 2 — ИП, 3 — физлицо): физлицу нужен
-                    // документ (если не выбрана выдача по СМС), юрлицу/ИП — наименование и ИНН.
+                    // Тип получателя (1 - юрлицо, 2 - ИП, 3 - физлицо): физлицу нужен
+                    // документ (если не выбрана выдача по СМС), юрлицу/ИП - наименование и ИНН.
                     'type||select||' . Loc::GetMessage("ADDFIELDS_TYPE_PECOM_RECEIVER") => self::moveToFront(Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_ORG_TYPE_PECOM") ?? [], '3'),
                     'document_type||select' => Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_DOCUMENT_TYPE_PECOM") ?? [],
                     'passport_series||text||' . Loc::GetMessage("ADDFIELDS_PASSPORT_SERIES_PECOM") => '',
@@ -713,14 +713,14 @@ class ExportFileds {
                     'sender||hr' => ''
                 ),
                 'sender'   => array(
-                    // У МС это select (юрлицо/физлицо), а не текстовое поле — иначе на форме
+                    // У МС это select (юрлицо/физлицо), а не текстовое поле - иначе на форме
                     // выгрузки виден сырой код настройки ("1"/"2") вместо выпадающего списка.
                     'legal||select||' . Loc::GetMessage("ADDFIELDS_LEGAL_BAIKAL")    => self::moveToFront(Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_LEGAL_TYPE_BAIKAL"), Option::get(Config::MODULE_ID, 'sender-type-baikal')),
                     'email||text'    => Option::get(Config::MODULE_ID, 'sender-email-baikal'),
                     'company||text||' . Loc::GetMessage("ADDFIELDS_COMPANY_BAIKAL")  => Option::get(Config::MODULE_ID, 'sender-company-baikal'),
                 ),
                 'sender[identity]' => array(
-                    // Полный список ОПФ отправителя, как в МС/WP (с ОАО, ЗАО, ПАО) —
+                    // Полный список ОПФ отправителя, как в МС/WP (с ОАО, ЗАО, ПАО) -
                     // select, а не text, по той же причине.
                     'type||select||' . Loc::GetMessage("ADDFIELDS_TYPE_BAIKAL_SENDER") => self::moveToFront(Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_SENDER_TYPE_BAIKAL"), Option::get(Config::MODULE_ID, 'sender-org-form-baikal')),
                     'series||text' => Option::get(Config::MODULE_ID, 'sender-identity-series-baikal'),
@@ -782,9 +782,9 @@ class ExportFileds {
                     'costly||checkbox' => self::isChecked('order-costly-dpd') ? 'checked' : '',
                 ),
                 'delivery' => array(
-                    // Дату приёма груза не подставляем — менеджер выбирает её сам (WP 3.2.15).
+                    // Дату приёма груза не подставляем - менеджер выбирает её сам (WP 3.2.15).
                     'produce_date||date' => self::shipmentDate(),
-                    // У МС это select с фиксированными интервалами, а не свободный текст —
+                    // У МС это select с фиксированными интервалами, а не свободный текст -
                     // иначе на форме выгрузки можно ввести значение, которое отклонит API.
                     'produce_time||select' => self::moveToFront(Loc::GetMessage("ESHOP_LOGISTIC_HELPERS_PRODUCE_TIME_DPD"), Option::get(Config::MODULE_ID, 'produce-time-interval-dpd')),
                 ) + self::tariffFields($name, (array)$shippingMethods, $deliveryType),

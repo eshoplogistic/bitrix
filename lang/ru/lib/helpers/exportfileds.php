@@ -104,7 +104,7 @@ $MESS["ESHOP_LOGISTIC_HELPERS_EXPORT_PAYER_SENDER"] = 'Отправитель';
 $MESS["ESHOP_LOGISTIC_HELPERS_EXPORT_PAYER_RECEIVER"] = 'Получатель';
 
 // Подписи полей выгрузки заказа для конкретных ТК (см. lib/view/unloading/form.php,
-// eslFieldLabel()) — у МС одно и то же имя поля ("type", "inn", "company"...) подписано
+// eslFieldLabel()) - у МС одно и то же имя поля ("type", "inn", "company"...) подписано
 // по-разному в разных службах, общей ADDFIELDS_<name> для всех случаев недостаточно.
 $MESS["ADDFIELDS_TYPE_BOXBERRY"] = 'Тип отправления';
 $MESS["ADDFIELDS_TYPE_SDEK"] = 'Тип заказа';
@@ -153,7 +153,7 @@ $MESS["ESHOP_LOGISTIC_HELPERS_RECEIVER_TYPES"] = [
     3 => 'Юридическое лицо',
     2 => 'ИП',
 ];
-$MESS["ESHOP_LOGISTIC_HELPERS_SELECT_NONE"] = '— Не выбрано —';
+$MESS["ESHOP_LOGISTIC_HELPERS_SELECT_NONE"] = '- Не выбрано -';
 $MESS["ESHOP_LOGISTIC_HELPERS_INTEGRAL_SDEK"] = 'СДЭК';
 $MESS["ESHOP_LOGISTIC_HELPERS_INTEGRAL_FIVEPOST"] = '5POST';
 $MESS["ESHOP_LOGISTIC_HELPERS_INTEGRAL_YANDEX"] = 'Яндекс.Доставка';

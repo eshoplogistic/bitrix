@@ -16,7 +16,7 @@ use Eshoplogistic\Delivery\Config;
  *
  * Each axis is tried in order; the first source with a value > 0 wins, converted to
  * cm per that source's configured unit. A blank/missing config for an axis falls back
- * to that axis's single standard field, in mm — i.e. exactly today's behaviour.
+ * to that axis's single standard field, in mm - i.e. exactly today's behaviour.
  * @author negen
  */
 class Dimensions
@@ -57,7 +57,7 @@ class Dimensions
                     $source = in_array($source, ['standard', 'property'], true) ? $source : '';
                     $code = trim((string)($entry['code'] ?? ''));
                     $unit = ($entry['unit'] ?? '') === 'cm' ? 'cm' : 'mm';
-                    // Только для отображения в админке (см. dimensionfields.php/settings.js) —
+                    // Только для отображения в админке (см. dimensionfields.php/settings.js) -
                     // сама Dimensions::resolveForProducts эту метку не использует.
                     $name = trim((string)($entry['name'] ?? '')) ?: $code;
 
@@ -202,7 +202,7 @@ class Dimensions
 
     /** Candidate iblock element properties for the settings picker: active, single-value,
      * string/number properties across every catalog (and SKU/offer) iblock in the store,
-     * deduplicated by CODE — first NAME encountered wins.
+     * deduplicated by CODE - first NAME encountered wins.
      * @return array<int, array{code:string, name:string}>
      */
     public static function getCandidateProperties(): array
@@ -246,7 +246,7 @@ class Dimensions
         if ($ids) return array_values(array_unique($ids));
 
         // Пустой список каталогов (например, свежая установка catalog-модуля без
-        // зарегистрированных инфоблоков) — деградируем до всех активных инфоблоков,
+        // зарегистрированных инфоблоков) - деградируем до всех активных инфоблоков,
         // чтобы пикер всё равно предложил что-то выбрать; администратор ищет нужное
         // свойство поиском, лишние совпадения не мешают.
         $rs = Iblock\IblockTable::getList(['filter' => ['=ACTIVE' => 'Y'], 'select' => ['ID']]);

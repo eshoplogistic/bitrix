@@ -257,10 +257,10 @@ class ExportValidator
         return (bool)preg_match('/^\d+([.,]\d+)?$/', $value);
     }
 
-    /** Три положительных числа через "*", "x", "х" или "×" (как Unloading::normalizePlaceDimensions) */
+    /** Три положительных числа через "*", "x", "х" или знак умножения (U+00D7) (как Unloading::normalizePlaceDimensions) */
     private static function isDimensions($value)
     {
-        $parts = preg_split('/\s*[*xхXХ×]\s*/u', $value);
+        $parts = preg_split('/\s*[*xхXХ\x{00D7}]\s*/u', $value);
         if (count($parts) !== 3) {
             return false;
         }

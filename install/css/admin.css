@@ -1,5 +1,5 @@
 /* =============================================
-   EShopLogistic — Форма выгрузки: единый стиль
+   EShopLogistic - Форма выгрузки: единый стиль
    (тот же дизайн, что у страницы настроек модуля, install/css/settings.css)
    ============================================= */
 
@@ -168,7 +168,7 @@ form[name^=unloading_form] .esl-unl-field__label {
     cursor: pointer;
 }
 
-/* Чекбокс — строка-переключатель, как на странице настроек */
+/* Чекбокс - строка-переключатель, как на странице настроек */
 form[name^=unloading_form] table.esl-unl-fields > tbody > .esl-unl-field--toggle {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -309,7 +309,7 @@ form[name^=unloading_form] .adm-detail-content-btns .esl-unl-btn-secondary:hover
    ВКЛАДКА «Грузовые места»
    ============================================= */
 
-/* Обёртка таблицы мест + кнопка "Добавить место" (см. lib/helpers/table.php) —
+/* Обёртка таблицы мест + кнопка "Добавить место" (см. lib/helpers/table.php) -
    вид и разметка портированы из wp-content/plugins/eshoplogisticru (unloading.css). */
 form[name^=unloading_form] .esl-places__main {
     display: flex;
@@ -332,7 +332,7 @@ form[name^=unloading_form] .esl-places-table {
 }
 
 /* Column widths keyed to the <col> classes emitted from Table::get_columns() order
-   (see lib/helpers/table.php) — "Наименование" gets the lion's share, the rest
+   (see lib/helpers/table.php) - "Наименование" gets the lion's share, the rest
    (number/id/qty/price/dimensions/delete) stay narrow. Must sum to 100%. */
 form[name^=unloading_form] .esl-col-number { width: 5%; }
 form[name^=unloading_form] .esl-col-product_id { width: 8%; }
@@ -359,7 +359,7 @@ form[name^=unloading_form] .esl-places-table thead th {
     white-space: nowrap;
 }
 
-/* Единицы измерения в заголовке (", руб", ", см") — без uppercase заголовка */
+/* Единицы измерения в заголовке (", руб", ", см") - без uppercase заголовка */
 form[name^=unloading_form] .esl-places-table thead th .esl-places-table__unit {
     text-transform: none;
     letter-spacing: normal;
@@ -455,7 +455,7 @@ form[name^=unloading_form] .esl-delete_table_elem:hover {
     color: #dc2626 !important;
 }
 
-/* "Объединить все грузовые места в одно" — под таблицей мест (см. lib/view/unloading/form.php,
+/* "Объединить все грузовые места в одно" - под таблицей мест (см. lib/view/unloading/form.php,
    вкладка "Места"), а не среди полей получателя. */
 form[name^=unloading_form] .esl-combine-places {
     display: grid;
@@ -467,7 +467,7 @@ form[name^=unloading_form] .esl-combine-places__field {
     min-width: 0;
 }
 
-/* Переключатель "Объединить" — строка-переключатель, как чекбоксы на других вкладках */
+/* Переключатель "Объединить" - строка-переключатель, как чекбоксы на других вкладках */
 form[name^=unloading_form] .esl-combine-places__field--checkbox {
     grid-column: 1 / -1;
     display: flex;
@@ -526,7 +526,7 @@ form[name^=unloading_form] .esl-combine-places__field input[type="text"]:focus {
 }
 
 /* =============================================
-   ВКЛАДКА «Дополнительные услуги» — группы услуг карточками
+   ВКЛАДКА «Дополнительные услуги» - группы услуг карточками
    ============================================= */
 
 form[name^=unloading_form] #edit4 .edit-table {
@@ -572,7 +572,7 @@ form[name^=unloading_form] #edit4 .esl-services-grid {
     padding: 18px 20px 20px;
 }
 
-/* Услуга — строка-переключатель, как на странице настроек */
+/* Услуга - строка-переключатель, как на странице настроек */
 form[name^=unloading_form] #edit4 .form-field_add {
     display: flex;
     align-items: center;
@@ -635,7 +635,7 @@ form[name^=unloading_form] #edit4 .esl-services-empty {
     text-align: left;
 }
 
-/* Переключатель (toggle) — обёртка */
+/* Переключатель (toggle) - обёртка */
 form[name^=unloading_form] .esl-toggle {
     position: relative;
     display: inline-flex;

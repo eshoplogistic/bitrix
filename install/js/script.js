@@ -33,8 +33,8 @@ BX.namespace('EShopLogistic.Delivery.sale_order_ajax');
                     let locationFields = document.getElementById('eslogic-location-fields');
                     let locationIds = (locationFields && locationFields.value) ? locationFields.value.split(',').map(s => s.trim()) : [];
                     // Порядок в настройке = приоритет: берём первое заполненное поле
-                    // (местоположение — по коду, текстовое — по названию города),
-                    // если заполненных нет — первое найденное текстовое поле на форме
+                    // (местоположение - по коду, текстовое - по названию города),
+                    // если заполненных нет - первое найденное текстовое поле на форме
                     let firstFound = null;
                     let picked = false;
                     const addressRequarArr = addressRequar.value.split(',')
@@ -292,7 +292,7 @@ BX.namespace('EShopLogistic.Delivery.sale_order_ajax');
         var ids = addressRequar.value.split(',');
         ids.forEach(function(id) {
             id = id.trim();
-            // LOCATION-поля обслуживает Bitrix — не привязываем change listener
+            // LOCATION-поля обслуживает Bitrix - не привязываем change listener
             if (locationIds.indexOf(id) !== -1) return;
             var field = document.querySelector('[name="ORDER_PROP_' + id + '"]');
             if (field && !field.dataset.eslChangeBound) {

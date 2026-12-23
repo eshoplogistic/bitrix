@@ -17,8 +17,8 @@ IncludeModuleLangFile(__FILE__);
 
 // Ключ динамического поля кодируется как "name||type" либо "name||type||Подпись" (см.
 // exportfileds.php). Общая подпись ADDFIELDS_<name> одна на все ТК, а у МС одно и то же
-// имя поля подписывается по-разному в разных службах (например "type" — то "Тип
-// получателя", то "Тип заказа", то "Тип отправителя") — необязательный 3-й сегмент
+// имя поля подписывается по-разному в разных службах (например "type" - то "Тип
+// получателя", то "Тип заказа", то "Тип отправителя") - необязательный 3-й сегмент
 // переопределяет подпись для конкретной ТК, когда общей недостаточно.
 function eslFieldLabel(array $explodeKey, string $name): string
 {
@@ -26,7 +26,7 @@ function eslFieldLabel(array $explodeKey, string $name): string
 }
 
 // Группы динамических полей, относящиеся к отправителю: рендерятся на вкладке
-// «Данные отправителя», остальные — на вкладке «Данные получателя».
+// «Данные отправителя», остальные - на вкладке «Данные получателя».
 function eslIsSenderGroup(string $group): bool
 {
     return in_array(ExportDataBuilder::groupSection($group), ['sender', 'location_from'], true);
@@ -80,7 +80,7 @@ function eslRenderDynamicField(string $nameArr, string $key, $value): void
             echo '<tr><td>' . $label . '</td><td><textarea class="typearea" name="' . $inputName . '" cols="45" rows="3">' . $fieldValue . '</textarea></td></tr>';
             break;
         case 'checkbox':
-            // Значение — готовый атрибут ("checked" или пустая строка) из exportfileds.php.
+            // Значение - готовый атрибут ("checked" или пустая строка) из exportfileds.php.
             echo '<tr><td>' . $label . '</td><td><label class="esl-toggle">'
                 . '<input type="checkbox" name="' . $inputName . '" ' . ($value === 'checked' ? 'checked' : '') . '>'
                 . '<span class="esl-toggle__track"></span></label></td></tr>';
@@ -299,7 +299,7 @@ echo (int)$ID ?>"
             echo GetMessage("RECEIVER_PHONE") ?></td>
         <td><input type="text" name="receiver-phone" value="<?= htmlspecialcharsbx((string)($propertyCodeValue['PHONE'] ?? '')) ?>"></td>
     </tr>
-    <?php // DPD — e-mail в своих полях ТК; Почта России — без e-mail получателя (как в МойСклад). ?>
+    <?php // DPD - e-mail в своих полях ТК; Почта России - без e-mail получателя (как в МойСклад). ?>
     <?php if ($builder->showReceiverEmail()): ?>
     <tr>
         <td><?= GetMessage('RECEIVER_EMAIL') ?></td>
@@ -349,7 +349,7 @@ echo (int)$ID ?>"
     // Остальные динамические поля выгрузки текущей ТК (lib/helpers/exportfileds.php):
     // тариф, параметры доставки, заказа и т.п. Группы отправителя ("sender"/"sender[...]"/
     // "delivery[location_from]...") рендерятся на вкладке «Данные отправителя», а
-    // "order[combine_places]" — на вкладке «Грузовые места», под таблицей мест.
+    // "order[combine_places]" - на вкладке «Грузовые места», под таблицей мест.
     echo eslCardHeading(GetMessage('CARD_DELIVERY_PARAMS'));
     eslRenderDynamicGroups($fieldDelivery, static function (string $group): bool {
         return !eslIsSenderGroup($group)
@@ -403,7 +403,7 @@ echo (int)$ID ?>"
 
     <?php
     echo eslCardHeading(GetMessage('CARD_SENDER_CONTACTS'));
-    // Деловые линии: имя и телефон отправителя — контактное лицо контрагента
+    // Деловые линии: имя и телефон отправителя - контактное лицо контрагента
     // (поля sender[counteragent][contact|phone] ниже), отдельные поля не нужны.
     if ($typeMethod['name'] !== 'delline'):
         // Яндекс: имя и телефон отправителя скрыты, но отправляются из настроек (как в МойСклад).
@@ -562,9 +562,9 @@ echo (int)$ID ?>"
     </tr>
 
     <?php
-    // "Объединить все грузовые места в одно" — под таблицей мест, а не среди полей получателя
+    // "Объединить все грузовые места в одно" - под таблицей мест, а не среди полей получателя
     // (как в МС/WP: unloading.html.php / unloading-form.php, секция с таблицей мест).
-    // Тело вкладки — table.edit-table, поэтому свой блок тоже оборачиваем в <tr><td colspan="2">,
+    // Тело вкладки - table.edit-table, поэтому свой блок тоже оборачиваем в <tr><td colspan="2">,
     // иначе браузер выносит "голый" <div> из <tbody> и рвёт границы вкладок (foster parenting).
     if (isset($fieldDelivery['order[combine_places]'])):
         echo eslCardHeading(GetMessage('COMBINE_PLACES_TITLE')); ?>
@@ -600,7 +600,7 @@ echo (int)$ID ?>"
         [
             "disabled" => ($saleRight < "W"),
             "back_url" => "/bitrix/admin/sale_order_view.php?ID=" . $orderData['ID'] . "&lang=" . LANG,
-            // "Применить" убран — на этой форме нет отдельного смысла "сохранить и остаться
+            // "Применить" убран - на этой форме нет отдельного смысла "сохранить и остаться
             // редактировать": "Сохранить" (в admin.js переименована в "Выгрузить в ТК") и так
             // остаётся на странице и показывает результат,
             // а вернуться к заказу можно явной кнопкой ниже (переименована в admin.js, см.

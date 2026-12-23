@@ -26,19 +26,19 @@ class Config
 	// теста подставляет адрес локального мок-сервера и возвращает это значение (git diff).
 	const API_UNLOADIG = 'https://api.esplc.ru/';
 	const PARTNER_KEY = '264a7a5d5882787.70413622';
-	// Тестовый режим выгрузки заказов (портировано из МойСклад, AppConfig->appFake) —
+	// Тестовый режим выгрузки заказов (портировано из МойСклад, AppConfig->appFake) -
 	// API eShopLogistic подменяет ответ вместо реального обращения к ТК. Меняется вручную
-	// в коде (не в админке — только для разработчика), не забыть вернуть 0 после теста.
+	// в коде (не в админке - только для разработчика), не забыть вернуть 0 после теста.
 	// Значения проверены вживую (одинаковы для action=create и action=get):
 	// 0 - выключено (реальная отправка);
 	// 1 - фейковый успешный ответ (200, данные созданного заказа: order/state);
-	// 2 - фейковый ответ 200, но с данными трекинга (status/track) вместо заказа —
+	// 2 - фейковый ответ 200, но с данными трекинга (status/track) вместо заказа -
 	//     НЕ ошибка валидации, вопреки комментарию в МойСклад для этого же параметра;
 	// 3 - фейковая ошибка выгрузки (422, errors внутри data)
 	const API_FAKE_MODE = 0;
 	// События модуля для доработчиков проекта: позволяют скорректировать массив данных
 	// прямо перед отправкой запроса во внешний API (расчёт стоимости / выгрузка заказа ТК),
-	// когда штатных настроек модуля не хватает. Подписка — обычным
+	// когда штатных настроек модуля не хватает. Подписка - обычным
 	// EventManager::addEventHandler(Config::MODULE_ID, Config::EVENT_BEFORE_CALCULATE, ...)
 	// в init.php проекта, обработчик возвращает EventResult::SUCCESS с массивом полей для замены.
 	const EVENT_BEFORE_CALCULATE = 'onBeforeCalculate';
@@ -222,11 +222,11 @@ class Config
 
 	// Сверка с эталонным МойСклад (Iframe.php, по каждой службе): часть общих настроек
 	// доставки там показывается не всем ТК, а только тем, где они осмысленны. Список
-	// служб по каждой фиче держится здесь, единой копией — используется и в options.php
+	// служб по каждой фиче держится здесь, единой копией - используется и в options.php
 	// (что показывать в настройках), и в form.php/unloading.php (что реально применять),
 	// чтобы старое сохранённое значение настройки не продолжало тихо действовать для
 	// службы, для которой поле убрали из интерфейса. СберЛогистику и Почталион МойСклад
-	// вообще не поддерживает — сравнивать не с чем, для них поведение не меняем.
+	// вообще не поддерживает - сравнивать не с чем, для них поведение не меняем.
 	const CARRIER_FEATURE_SCOPE = array(
 		'pickup_terminal'  => array('sdek', 'boxberry', 'yandex', 'delline', 'kit', 'pecom', 'baikal', 'magnit', 'dpd', 'integral', 'sberlogistics', 'pochtalion'),
 		'type_price_null'  => array('sdek', 'boxberry', 'yandex', 'fivepost', 'delline', 'kit', 'postrf', 'pecom', 'dpd', 'sberlogistics', 'pochtalion'),
@@ -234,9 +234,9 @@ class Config
 		'combine_places'   => array('sdek', 'yandex', 'fivepost', 'postrf', 'delline', 'baikal', 'kit', 'magnit', 'dpd', 'integral', 'sberlogistics', 'pochtalion'),
 		'sender_company'   => array('delline', 'kit', 'halva', 'magnit', 'integral'),
 		'seller'           => array('sdek', 'sberlogistics', 'pochtalion'),
-		// Отдельный список — источник другой (unloading.html.php, сама форма выгрузки
+		// Отдельный список - источник другой (unloading.html.php, сама форма выгрузки
 		// заказа у МойСклад, а не Iframe.php с настройками): там блок "Способ отгрузки
-		// в ТК" / "Код терминала" скрыт целиком только у 5Post и Почты России — у Magnit
+		// в ТК" / "Код терминала" скрыт целиком только у 5Post и Почты России - у Magnit
 		// он показывается, хотя дефолта в настройках для него нет (см. 'pickup_terminal').
 		'pickup_select'    => array('sdek', 'boxberry', 'yandex', 'delline', 'kit', 'pecom', 'halva', 'baikal', 'magnit', 'dpd', 'integral', 'sberlogistics', 'pochtalion'),
 	);
@@ -251,11 +251,11 @@ class Config
 		return in_array($carrierCode, self::CARRIER_FEATURE_SCOPE[$feature] ?? array(), true);
 	}
 
-	// Набор печатных форм по каждой ТК — портировано из МойСклад (views/widgets/unloadingprint.html.php).
-	// 'mode'/'type' — значения, передаваемые в API (action=print); 'danger' — форма, которую
-	// МС визуально выделяет как отдельную от "обычных" (Акт приёма-передачи), у нас — тем же
+	// Набор печатных форм по каждой ТК - портировано из МойСклад (views/widgets/unloadingprint.html.php).
+	// 'mode'/'type' - значения, передаваемые в API (action=print); 'danger' - форма, которую
+	// МС визуально выделяет как отдельную от "обычных" (Акт приёма-передачи), у нас - тем же
 	// принципом, что и опасное действие "Удалить у ТК" в clearstatus.php.
-	// 'label' — суффикс языковой фразы ESHOP_LOGISTIC_UNLOADING_PRINT_FORM_* (lang-файл
+	// 'label' - суффикс языковой фразы ESHOP_LOGISTIC_UNLOADING_PRINT_FORM_* (lang-файл
 	// print.php), а не сам текст: вне lang/ Маркетплейс кириллицу не перекодирует.
 	const PRINT_FORM_BUTTONS = array(
 		'delline' => array(
@@ -295,7 +295,7 @@ class Config
 		array('mode' => 'barcodes', 'label' => 'BARCODES'),
 	);
 
-	// Выбор формата бумаги — не все ТК его используют (см. typePaperPrint в UnloadingPrint.php МС).
+	// Выбор формата бумаги - не все ТК его используют (см. typePaperPrint в UnloadingPrint.php МС).
 	const PRINT_FORM_PAPER_TYPES = array(
 		'sdek' => array('A4', 'A5', 'A6'),
 		'dpd' => array('A5', 'A6'),

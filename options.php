@@ -23,7 +23,7 @@ UI\Extension::load("ui.notification");
 // Значок "?" с подсказкой при наведении (портируется текст из МойСклад, поле 'desc').
 // __AdmSettingsDrawRow выводит подпись поля ($Option[1]) как есть, без экранирования,
 // поэтому спан можно просто приклеить к тексту подписи. Сделано чистым CSS (см.
-// .esl-hint в settings.css) вместо родового ui.hint — на этой странице подключаемые
+// .esl-hint в settings.css) вместо родового ui.hint - на этой странице подключаемые
 // через UI\Extension ассеты не долетают до вывода (не тот пролог), а самодостаточный
 // CSS-тултип работает без какого-либо JS вообще.
 function eslHint(string $text): string
@@ -32,9 +32,9 @@ function eslHint(string $text): string
 }
 
 // Приоритет источников габарита (Ширина/Высота/Длина): список из стандартного поля
-// товара и/или произвольных свойств инфоблока, перебираемых по очереди — первое
+// товара и/или произвольных свойств инфоблока, перебираемых по очереди - первое
 // непустое значение и используется (см. Helpers\Dimensions::resolveForProducts).
-// Сама панель — набор скрытых полей dimension_priority_{axis}, JSON которых собирает
+// Сама панель - набор скрытых полей dimension_priority_{axis}, JSON которых собирает
 // и перерисовывает settings.js (eslDimInit/eslDimAdd) по клику в диалоге-пикере
 // (dimensionfields.php, тот же приём "не iframe", что и у "Поиск терминала").
 function eslDimensionPriorityField(): string
@@ -51,7 +51,7 @@ function eslDimensionPriorityField(): string
     $html .= '<div class="esl-dimpriority-wrap__content"><div class="esl-dimpriority" id="esl-dimpriority-root">';
     foreach ($axisLabels as $axis => $label) {
         // ENT_QUOTES явно: значение JSON (в т.ч. названия свойств из инфоблока, не
-        // полностью доверенные данные) идёт в атрибут value='...' — по умолчанию
+        // полностью доверенные данные) идёт в атрибут value='...' - по умолчанию
         // htmlspecialcharsbx не экранирует одинарные кавычки (ENT_COMPAT).
         $jsonValue = htmlspecialcharsbx(\Bitrix\Main\Web\Json::encode($config[$axis] ?? array()), ENT_QUOTES);
         $dialogUrl = '/bitrix/admin/eshoplogistic_delivery_dimensionfields.php?axis=' . $axis;
@@ -137,7 +137,7 @@ function eslStockStoresField(array $storeList): string
 // Доп. ключи виджета ESL для сайтов, кроме основного (мультисайтовость): виджет
 // привязан к домену на стороне вендора, поэтому каждому доп. сайту нужен свой
 // data-key. Хранится штатным сайто-специфичным Option (таблица b_option_site,
-// см. Option::set(..., $siteId)) — Option::get сам подставляет общий ключ модуля,
+// см. Option::set(..., $siteId)) - Option::get сам подставляет общий ключ модуля,
 // если для сайта override не задан, поэтому отдельной fallback-логики не нужно.
 function eslWidgetKeySitesField(array $siteList, string $moduleId): string
 {
@@ -149,7 +149,7 @@ function eslWidgetKeySitesField(array $siteList, string $moduleId): string
     $html .= '<div class="esl-sitekeys-wrap__label">' . htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_WIDGET_KEY_SITES_TITLE')) . eslHint(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_WIDGET_KEY_SITES_HINT')) . '</div>';
     $html .= '<div class="esl-sitekeys-wrap__content"><div class="esl-sitekeys">';
     foreach ($siteList as $siteId => $siteLabel) {
-        // getRealValue (а не get) — чтобы показать именно override сайта, не
+        // getRealValue (а не get) - чтобы показать именно override сайта, не
         // "подсвеченный" общий ключ: иначе непонятно, какие сайты реально
         // переопределены, а какие просто наследуют общий ключ.
         $value = Option::getRealValue($moduleId, 'widget_key', $siteId);
@@ -193,7 +193,7 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 
 	Loc::loadMessages(__FILE__);
 	Loc::loadMessages($_SERVER['DOCUMENT_ROOT'] . '/bitrix/modules/eshoplogistic.delivery/lib/helpers/exportfileds.php');
-	// Стандартные тексты ошибок оформления заказа — подсказкой в полях chose_frame/terminal_pvz.
+	// Стандартные тексты ошибок оформления заказа - подсказкой в полях chose_frame/terminal_pvz.
 	Loc::loadMessages($_SERVER['DOCUMENT_ROOT'] . '/bitrix/modules/eshoplogistic.delivery/lib/event/componentorder.php');
 	Loader::includeModule($module_id);
 	Loader::includeModule('sale');
@@ -285,8 +285,8 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
     } else {
         $counterparties = '';
     }
-    // Заказчик перевозки ДЛ — выбор из контрагентов, доступных по учётным данным ДЛ
-    // (WP 3.2.08). Пустое значение — брать из общих настроек кабинета eShopLogistic;
+    // Заказчик перевозки ДЛ - выбор из контрагентов, доступных по учётным данным ДЛ
+    // (WP 3.2.08). Пустое значение - брать из общих настроек кабинета eShopLogistic;
     // сохранённый ранее UID, которого нет в списке, не теряется при пересохранении.
     $dellineRequesters = array('' => Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_S_UID_DELLINE_DEFAULT"));
     foreach ((array)($counterparties['counterparties'] ?? array()) as $value) {
@@ -305,8 +305,8 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 
     // Список свойств заказа для "api_address_requar". Свойства в Bitrix заводятся
     // отдельно на каждый тип плательщика (физ./юр. лицо), поэтому одноимённые поля
-    // различаем подписью "Название [КОД] — Тип плательщика". Служебные (UTIL) свойства,
-    // в т.ч. созданные самим модулем, на чекауте не выводятся — адрес ПВЗ в них не
+    // различаем подписью "Название [КОД] - Тип плательщика". Служебные (UTIL) свойства,
+    // в т.ч. созданные самим модулем, на чекауте не выводятся - адрес ПВЗ в них не
     // подставить, поэтому их не показываем (кроме уже выбранных ранее, чтобы
     // пересохранение настроек не сбросило значение молча).
     $personTypeNames = array();
@@ -317,7 +317,7 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
         $personTypeNames[$personType['ID']] = $personType['NAME'];
         $personTypeSites[$personType['ID']] = implode(', ', (array)$personType['LIDS']);
     }
-    // Несколько сайтов — у каждого свои типы плательщиков с одинаковыми названиями
+    // Несколько сайтов - у каждого свои типы плательщиков с одинаковыми названиями
     if (count(array_unique($personTypeSites)) > 1) {
         foreach ($personTypeNames as $id => $name) {
             $personTypeNames[$id] = $name . ' (' . $personTypeSites[$id] . ')';
@@ -724,7 +724,7 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 
     // Сверка с МойСклад (Iframe.php, по каждой службе): часть общих полей там
     // показывается не всем ТК, а только тем, где они осмысленны. Список служб по
-    // каждой фиче — общий с form.php/unloading.php, см. Config::CARRIER_FEATURE_SCOPE.
+    // каждой фиче - общий с form.php/unloading.php, см. Config::CARRIER_FEATURE_SCOPE.
     $pickupTerminalServices = Config::CARRIER_FEATURE_SCOPE['pickup_terminal'];
     $typePriceNullServices = Config::CARRIER_FEATURE_SCOPE['type_price_null'];
     $takePaymentServices = Config::CARRIER_FEATURE_SCOPE['take_payment'];
@@ -805,7 +805,7 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
             // (в 5Post он там же отключён, а у остальных служб этого поля вообще нет).
             if (in_array($svcCode, $terminalSearchServices, true)) {
                 // Кнопка переезжает в ячейку поля "Код терминала отгрузки" рядом с инпутом
-                // (см. relocateInlineButtons() в settings.js) — здесь она лишь временно
+                // (см. relocateInlineButtons() в settings.js) - здесь она лишь временно
                 // рендерится отдельной строкой, которую JS сразу убирает.
                 $transportOptions[] = array(
                     'note' => '<button type="button" class="esl-inline-btn esl-terminal-search-btn" title="' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TKD_TERMINAL_SEARCH_BUTTON")) . '" onclick="window.__eslTerminalDialog=(new BX.CAdminDialog({'
@@ -898,7 +898,7 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
             }
         }
 
-        // Кнопка добавления доп.полей — всегда последней строкой блока службы
+        // Кнопка добавления доп.полей - всегда последней строкой блока службы
         // (после всех общих и нишевых полей), а не сразу под заголовком.
         $transportOptions[] = array(
             'note' => '<input type="button" class="button esl-addservice-btn" value="' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_TKD_ADDFIELD_BUTTON")) . '" onclick="(new BX.CAdminDialog({'
@@ -931,7 +931,7 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
     }
     unset($transportOption);
 
-    // Список сайтов для доп. ключей виджета (см. eslWidgetKeySitesField) — нужен и
+    // Список сайтов для доп. ключей виджета (см. eslWidgetKeySitesField) - нужен и
     // при отрисовке формы, и при сохранении (ниже).
     $siteList = array();
     $dbSite = \CSite::GetList('sort', 'asc', array('ACTIVE' => 'Y'));
@@ -996,10 +996,10 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                     "",
                     array("text")
                 ),
-                // null — пропускается __AdmSettingsDrawRow без вывода строки (при
+                // null - пропускается __AdmSettingsDrawRow без вывода строки (при
                 // одном сайте отдельные ключи ни к чему).
                 count($siteList) > 1 ? array('note' => eslWidgetKeySitesField($siteList, $module_id)) : null,
-                // Сопоставление оплат влияет на расчёт доставки — сразу после доступа,
+                // Сопоставление оплат влияет на расчёт доставки - сразу после доступа,
                 // а не в конце длинной страницы.
 				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_PAYMENT")) . '</span>',
                 array(
@@ -1042,7 +1042,7 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                     ['multiselectbox', $paySystemList]
                 ),
 				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_PACKAGE")) . '</span>',
-                // Сначала откуда брать габариты, затем запасные значения — в том же
+                // Сначала откуда брать габариты, затем запасные значения - в том же
                 // порядке, в каком модуль их применяет.
                 eslDimensionPriorityField(),
                 array(
@@ -1342,7 +1342,7 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 
 		Cache::clearCache(true, $cacheDir);
 		// Кроме файлового кэша (статус авторизации, город отправления) чистим ещё и
-		// managed-кэш результатов расчёта доставки (см. Api\Delivery::getLocationDeliveryData) —
+		// managed-кэш результатов расчёта доставки (см. Api\Delivery::getLocationDeliveryData) -
 		// иначе после исправления ключа покупатели ещё до часа получали бы старую ошибку расчёта.
 		\Bitrix\Main\Application::getInstance()->getManagedCache()->cleanDir($cacheDir);
 
@@ -1354,7 +1354,7 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 					continue;
 				}
 				$optionValue = $request->getPost($arOption[0]);
-				// Габарит 0 означает "не задано" — храним пустым, чтобы поле не показывало
+				// Габарит 0 означает "не задано" - храним пустым, чтобы поле не показывало
 				// ноль, будто это настоящий размер.
 				if (in_array($arOption[0], array('width_default', 'height_default', 'length_default'), true)
 					&& is_string($optionValue) && preg_match('/^\s*0*\s*$/', $optionValue)) {
@@ -1370,7 +1370,7 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 			Option::set($module_id, AutoExportHandler::OPTION_ENABLED_AT, (string)time());
 		}
 
-		// Поля ниже — 'note'-блоки или "сырые" JSON-строки, общий цикл выше их не видит,
+		// Поля ниже - 'note'-блоки или "сырые" JSON-строки, общий цикл выше их не видит,
 		// поэтому сохраняются отдельно.
 		$postedJson = function ($name) use ($request) {
 			$posted = $request->getPost($name);
@@ -1393,7 +1393,7 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 
 		// Ключи виджета для доп. сайтов (мультисайтовость, см. eslWidgetKeySitesField):
 		// несколько полей ссылаются на одну опцию 'widget_key', различаясь только SITE_ID.
-		// Пустое значение — не "пустой ключ", а "override для сайта не нужен" (см.
+		// Пустое значение - не "пустой ключ", а "override для сайта не нужен" (см.
 		// getRealValue), поэтому строку удаляем.
 		if (count($siteList) > 1) {
 			$postedSiteKeys = $request->getPost('widget_key_site');
@@ -1541,7 +1541,7 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 		?>
 	</form>
 	<script>
-		// Пустое поле = стандартный текст ошибки (см. Event\ComponentOrder) — показываем его подсказкой.
+		// Пустое поле = стандартный текст ошибки (см. Event\ComponentOrder) - показываем его подсказкой.
 		BX.ready(function () {
 			var placeholders = <?= \Bitrix\Main\Web\Json::encode(array(
 				'chose_frame' => Loc::getMessage('ESHOP_LOGISTIC_CHOSE_FRAME_EMPTY'),
@@ -1572,9 +1572,9 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
         }, function(response){
             button.disabled = false;
             // BX.ajax.runAction реджектит промис при success:false (например когда
-            // clearCacheAction() отказал из-за !$USER->IsAdmin() — эта ajax-точка публична,
+            // clearCacheAction() отказал из-за !$USER->IsAdmin() - эта ajax-точка публична,
             // её дергает и виджет на витрине, поэтому проверка прав в контроллере namеренно
-            // строгая). Раньше здесь не было reject-хендлера вообще — при отказе кнопка
+            // строгая). Раньше здесь не было reject-хендлера вообще - при отказе кнопка
             // молча ничего не показывала, и было не отличить "кэш очищен" от "запрос не прошёл".
             var message = (response && response.errors && response.errors[0] && response.errors[0].message)
                 ? response.errors[0].message

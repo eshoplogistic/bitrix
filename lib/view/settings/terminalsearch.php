@@ -38,7 +38,7 @@ if ($request->isPost()) {
     $address = trim((string)$request->getPost('address'));
     $searched = true;
 
-    // ПЭК отдаёт список терминалов только по явному флагу "только филиалы" —
+    // ПЭК отдаёт список терминалов только по явному флагу "только филиалы" -
     // без него API возвращает пустой результат для этой ТК (см. moj_sklad).
     $onlyBranches = ($service === 'pecom');
 
@@ -71,7 +71,7 @@ $settingsCssVer = @filemtime($_SERVER['DOCUMENT_ROOT'] . $settingsCssPath) ?: '1
         <?php
         // Тот же приём, что и в additionalservices.php/clearstatus.php: BX.CAdminDialog не
         // перехватывает submit без параметра buttons, поэтому поиск идёт через ручной XHR,
-        // а не через обычную отправку формы — иначе диалог пробивается на голую страницу.
+        // а не через обычную отправку формы - иначе диалог пробивается на голую страницу.
         $searchJs = "var f=this.closest('form'),root=document.getElementById('esl-terminal-root'),x=new XMLHttpRequest();"
             . "x.open('POST'," . json_encode($actionUrl) . ",true);"
             . "x.onload=function(){if(x.status===200){root.outerHTML=x.responseText;}else{alert(" . json_encode(GetMessage("ESHOP_LOGISTIC_SETTINGS_TERMINAL_SEARCH_HTTP_ERROR")) . ".replace('#STATUS#',x.status));}};"

@@ -1,5 +1,5 @@
 /* =============================================
-   EShopLogistic — Страница настроек: единый стиль
+   EShopLogistic - Страница настроек: единый стиль
    ============================================= */
 
 #edit, #faq, #unloading, .esl-terminal-search, .esl-addfield-services, .esl-dimfield-picker {
@@ -195,7 +195,7 @@
 }
 
 /* Кнопки-заметки (напр. "Настройка дополнительных услуг") остаются по центру строки,
-   в отличие от текстовых note — им общий text-align:left выше не подходит */
+   в отличие от текстовых note - им общий text-align:left выше не подходит */
 #edit .edit-table .adm-info-message-wrap:has(.esl-addservice-btn),
 #unloading .edit-table .adm-info-message-wrap:has(.esl-addservice-btn) {
     text-align: center !important;
@@ -495,7 +495,7 @@
     color: var(--esl-accent-dark) !important;
 }
 
-/* ---------- Toggle — переопределяем adm-designed-checkbox-label ---------- */
+/* ---------- Toggle - переопределяем adm-designed-checkbox-label ---------- */
 
 /* Скрываем нативный оригинальный checkbox */
 #edit .adm-designed-checkbox,
@@ -989,7 +989,7 @@ input[name="status-form"] {
 }
 
 /* =============================================
-   Вкладка FAQ — описание установки
+   Вкладка FAQ - описание установки
    ============================================= */
 
 #faq .edit-table {
@@ -1128,7 +1128,7 @@ input[name="status-form"] {
 
 /* =============================================
    Значок-подсказка "?" рядом с подписью поля (options.php, eslHint())
-   Чистый CSS, без JS и без зависимости от ui.hint — см. комментарий в options.php.
+   Чистый CSS, без JS и без зависимости от ui.hint - см. комментарий в options.php.
    ============================================= */
 
 .esl-hint {
@@ -1381,7 +1381,7 @@ input[name="status-form"] {
     transition: background 0.12s;
 }
 .esl-dimfield-picker__item:hover { background: var(--esl-accent-soft); }
-/* Атрибут [hidden] у браузера низкой специфичности (уровень тега) — класс выше
+/* Атрибут [hidden] у браузера низкой специфичности (уровень тега) - класс выше
    (display:flex) его перебивает, поэтому JS-фильтр (search.js: items[i].hidden = ...)
    молча не работал. Явно возвращаем приоритет [hidden]. */
 .esl-dimfield-picker__item[hidden],
@@ -1392,11 +1392,11 @@ input[name="status-form"] {
 
 /* ---------- Приоритет источников габарита (options.php, секция "Габариты") ---------- */
 
-/* Рендерится "сырой" строкой — options.php передаёт eslDimensionPriorityField() как
+/* Рендерится "сырой" строкой - options.php передаёт eslDimensionPriorityField() как
    обычный элемент массива OPTIONS, а не array('note'=>...): 'note' заворачивает
    контент в BeginNote()/EndNote() (main/filter_tools.php), и эта обёртка обрезала
    всплывающую подсказку eslHint() у заголовка панели. "Сырая" строка рендерится
-   ядром как простой <tr class="heading"><td colspan="2">, без этой обёртки — здесь
+   ядром как простой <tr class="heading"><td colspan="2">, без этой обёртки - здесь
    снимаем стандартный вид "heading" (капс, серый фон, паддинги) и воссоздаём тот же
    300px лейбл-столбец, что и у обычных полей (.adm-detail-content-cell-l), вручную. */
 #edit .edit-table tr.heading:has(.esl-dimpriority-wrap) td,
@@ -1413,11 +1413,11 @@ input[name="status-form"] {
     padding: 0 !important;
     cursor: auto;
 }
-/* Подсказка у этого заголовка сидит у самого верха своей ячейки (панели ниже —
-   высокие), а всплывает она вверх (.esl-hint__tip: bottom:130%) — упирается в верхний
+/* Подсказка у этого заголовка сидит у самого верха своей ячейки (панели ниже -
+   высокие), а всплывает она вверх (.esl-hint__tip: bottom:130%) - упирается в верхний
    край ячейки/строки и обрезается там, даже с overflow:visible на всех обёртках
    (похоже, обрезает сама ячейка родной админ-таблицы, её разметку мы не контролируем).
-   Разворачиваем именно этот тултип вниз — там места достаточно (под ним сама панель). */
+   Разворачиваем именно этот тултип вниз - там места достаточно (под ним сама панель). */
 .esl-dimpriority-wrap__label .esl-hint__tip {
     bottom: auto;
     top: 130%;
@@ -1557,7 +1557,7 @@ input[name="status-form"] {
 #edit select.esl-addrorder__add { width: 100% !important; box-sizing: border-box; }
 
 /* ---------- Ключи widget для доп. сайтов (options.php, секция "Доступ") ---------- */
-/* Тултип у этого заголовка сидит близко к верху ячейки note — всплывая вверх
+/* Тултип у этого заголовка сидит близко к верху ячейки note - всплывая вверх
    (.esl-hint__tip: bottom:130% по умолчанию), упирается в край и обрезается
    (тот же случай, что и у .esl-dimpriority-wrap__label выше). Разворачиваем вниз. */
 .esl-sitekeys-wrap__label .esl-hint__tip {
@@ -1565,7 +1565,7 @@ input[name="status-form"] {
     top: 130%;
 }
 /* Note-обёртка по умолчанию растягивает содержимое на всю ширину ячейки (левый
-   край) — центрируем сам блок, как остальные "виджетные" note (напр. кнопка
+   край) - центрируем сам блок, как остальные "виджетные" note (напр. кнопка
    доп.услуг), а не текстовые описания. */
 .esl-sitekeys-wrap {
     max-width: 560px;
@@ -1601,7 +1601,7 @@ input[name="status-form"] {
 }
 
 /* ---------- Дополнительные города отправки (options.php, eslSenderCitiesField) ---------- */
-/* Оформление строк/обёртки — общее с панелью габаритов (.esl-dimpriority*). */
+/* Оформление строк/обёртки - общее с панелью габаритов (.esl-dimpriority*). */
 .esl-sendercities__search {
     display: flex;
     align-items: center;
@@ -1672,7 +1672,7 @@ input[name="status-form"] {
     margin: 2px 0;
 }
 
-/* Предупреждение — не мешает сохранению */
+/* Предупреждение - не мешает сохранению */
 #edit .esl-set-warning,
 #unloading .esl-set-warning {
     color: #b45309;

@@ -7,7 +7,7 @@ let add_frame_esl
 let servicesLoad = false
 let eslAddressChanged = false
 // eslRun() может вызываться повторно на каждый onAjaxSuccess, пока global_check не
-// станет true (виджет ещё не отрисовал свои поля) — без этого флага каждый такой вызов
+// станет true (виджет ещё не отрисовал свои поля) - без этого флага каждый такой вызов
 // навешивал бы ещё одну копию обработчика onAjaxSuccess внутри eslRun(), и калькулятор
 // доставки пересчитывался бы N раз на одно и то же AJAX-обновление чекаута.
 let eslRunAjaxSuccessBound = false
@@ -54,8 +54,8 @@ function eslMessage(code) {
 }
 
 // Виджет (api.esplc.ru) при неверном "Ключе widget" ничего не бросает как JS-ошибку и
-// не диспатчит ни одно из своих кастомных событий — просто вечно висит в состоянии
-// загрузки. #eslCalcErrorMsg — видимый плейсхолдер внутри самой карточки способа
+// не диспатчит ни одно из своих кастомных событий - просто вечно висит в состоянии
+// загрузки. #eslCalcErrorMsg - видимый плейсхолдер внутри самой карточки способа
 // доставки (см. componentorder.php), а не внутри #eShopLogisticWidgetCart, который до
 // открытия попапа скрыт через display:none.
 function eslShowWidgetError() {
@@ -79,7 +79,7 @@ function eslStartWidgetWatchdog() {
         let buttonStuck = btn && btn.classList.contains('loading-esl')
 
         // #eslCalcErrorMsg рисуется Bitrix-ом отдельно от #eShopLogisticWidgetCart и может
-        // на момент первой проверки ещё не оказаться в DOM — вместо того чтобы сразу
+        // на момент первой проверки ещё не оказаться в DOM - вместо того чтобы сразу
         // сдаваться, дожидаемся его появления повторными попытками в течение ~5 секунд.
         if (!box) {
             if (retriesLeft > 0) {
@@ -99,9 +99,9 @@ function eslStartWidgetWatchdog() {
 
 // Не полагаемся на 'DOMContentLoaded' ниже по файлу: если этот скрипт подгружается уже
 // после того, как это событие произошло (например, блок доставки перерисован по AJAX),
-// слушатель 'DOMContentLoaded' никогда не сработает — событие задним числом не вызывается.
+// слушатель 'DOMContentLoaded' никогда не сработает - событие задним числом не вызывается.
 // Поэтому вотчдог стартует сам по себе, независимо от остального кода файла и порядка
-// загрузки: как только контейнер виджета появляется в DOM — запускаем 30-секундный отсчёт.
+// загрузки: как только контейнер виджета появляется в DOM - запускаем 30-секундный отсчёт.
 ;(function eslWaitForWidgetContainer() {
     if (document.getElementById('eShopLogisticWidgetCart')) {
         eslStartWidgetWatchdog()
@@ -138,7 +138,7 @@ function isNumeric(value) {
         widget_city: {name: null, type: null, fias: null, services: {}},
         widget_payment: {key: ''},
         esldata_value: {},
-        // Город отправки (FIAS), выбранный в окне виджета (см. initSenderCitySelect). Пусто —
+        // Город отправки (FIAS), выбранный в окне виджета (см. initSenderCitySelect). Пусто -
         // `from` в виджет не передаётся, и он считает от города из ЛК eShopLogistic.
         from: '',
         fromInitialized: false,
@@ -172,7 +172,7 @@ function isNumeric(value) {
                 this.current.payment_id = current_payment.value
             }
             // Контейнер виджета и эти поля выводятся только при первой загрузке страницы
-            // (см. printFrameHtmlField в componentorder.php) — без них prepare()/run() упадут.
+            // (см. printFrameHtmlField в componentorder.php) - без них prepare()/run() упадут.
             if (!document.getElementById(this.items.widget_id)
                 || !document.getElementById(this.items.esldata_offers_id)
                 || !document.getElementById(this.items.esldata_payments_id)) {
@@ -207,7 +207,7 @@ function isNumeric(value) {
                 this.widget_payment = 'card'
 
             // Город, выбранный раньше (сервер отдаёт его в data-selected), нужен уже
-            // первому расчёту виджета — ещё до того, как будет создано окно со списком.
+            // первому расчёту виджета - ещё до того, как будет создано окно со списком.
             if (!this.fromInitialized) {
                 const senderCities = document.getElementById(this.items.sender_cities_id)
                 this.from = (senderCities && senderCities.dataset.selected) ? senderCities.dataset.selected : ''
@@ -297,7 +297,7 @@ function isNumeric(value) {
             esldata.price = methodData.price.value
             esldata.time = methodData.time.value
             esldata.unit = methodData.time.unit
-            // Тариф, выбранный покупателем в виджете ({code, name}) — сервер сохранит его
+            // Тариф, выбранный покупателем в виджете ({code, name}) - сервер сохранит его
             // в ESHOPLOGISTIC_SHIPPING_METHODS.terminal_tarrif для формы выгрузки заказа
             if (methodData.tariff && methodData.tariff.code !== undefined) {
                 esldata.tariff = {code: methodData.tariff.code, name: methodData.tariff.name || ''}
@@ -405,7 +405,7 @@ function isNumeric(value) {
         var ids = addressRequar.value.split(',');
         ids.forEach(function(id) {
             id = id.trim();
-            // LOCATION-поля обслуживает Bitrix — не привязываем change listener
+            // LOCATION-поля обслуживает Bitrix - не привязываем change listener
             if (locationIds.indexOf(id) !== -1) return;
             var field = document.querySelector('[name="ORDER_PROP_' + id + '"]');
             if (field && !field.dataset.eslChangeBound) {
@@ -429,7 +429,7 @@ function isNumeric(value) {
 
         eslOnCustom(window, 'onAjaxSuccess', function (e, t) {
             // t.url обычно содержит query-параметры поиска (?q=...), поэтому строгое
-            // сравнение с путём компонента никогда не совпадает — ищем подстроку.
+            // сравнение с путём компонента никогда не совпадает - ищем подстроку.
             if (typeof t.url === 'string' && t.url.indexOf('/sale.location.selector.search/get.php') !== -1){
                 search_city = true
                 first_load = false
@@ -504,9 +504,9 @@ function isNumeric(value) {
         }
         // Делегируем на document вместо прямого bind на кнопку: блок доставки пересобирается
         // на каждый AJAX-рефреш чекаута (см. комментарий у eslStartWidgetWatchdog), а
-        // initWidgetPopup() вызывается на каждый onAjaxSuccess — прямой bind на сам узел кнопки
+        // initWidgetPopup() вызывается на каждый onAjaxSuccess - прямой bind на сам узел кнопки
         // накапливал бы по новому обработчику на каждый такой вызов. Навешиваем один раз и
-        // без jQuery — на сайте клиента его может не быть.
+        // без jQuery - на сайте клиента его может не быть.
         if (!eslWidgetButtonBound) {
             eslWidgetButtonBound = true
             eslOn(document, 'click', function (event) {
@@ -529,14 +529,14 @@ function isNumeric(value) {
         eslBindAddressChange()
 
         // Блок "Доставка" на каждый AJAX-рефреш чекаута пересобирается заново (новый
-        // #eShopLogisticWidgetCart/#eslCalcErrorMsg с тем же id вместо старого) — вотчдог,
+        // #eShopLogisticWidgetCart/#eslCalcErrorMsg с тем же id вместо старого) - вотчдог,
         // запущенный один раз при первой загрузке, к этому моменту уже целится в удалённый
         // из DOM узел. Перезапускаем его на каждый рефреш, чтобы он всегда проверял
         // актуальный, а не устаревший элемент.
-        // Важно: onAjaxSuccess — общее событие чекаута, срабатывает на ЛЮБОЙ AJAX на
+        // Важно: onAjaxSuccess - общее событие чекаута, срабатывает на ЛЮБОЙ AJAX на
         // странице (смена оплаты, купон и т.п.), а не только на действия виджета. Если
         // виджет уже успешно отработал (servicesLoad === true), нельзя сбрасывать этот
-        // флаг и перезапускать вотчдог заново — иначе первое же постороннее AJAX-действие
+        // флаг и перезапускать вотчдог заново - иначе первое же постороннее AJAX-действие
         // после успешной загрузки виджета ошибочно покажет ошибку через 30 секунд.
         if (!servicesLoad && document.getElementById('eShopLogisticWidgetCart')) {
             eslClearWidgetError()
@@ -556,7 +556,7 @@ function isNumeric(value) {
 
         eslStartWidgetWatchdog()
 
-        // Виджет при инициализации сам обращается к нашему data-controller (widgetData) —
+        // Виджет при инициализации сам обращается к нашему data-controller (widgetData) -
         // считаем это тоже "новым запросом" и перезапускаем наблюдение за зависанием,
         // иначе первый же bootstrap-запрос виджета отключил бы проверку навсегда, ещё до
         // того как виджет успеет обратиться к api.esplc.ru с (возможно неверным) ключом.
@@ -566,7 +566,7 @@ function isNumeric(value) {
             eslStartWidgetWatchdog()
         }
 
-        // Патчим глобальные XMLHttpRequest/fetch всего сайта — наш код внутри обязан быть
+        // Патчим глобальные XMLHttpRequest/fetch всего сайта - наш код внутри обязан быть
         // безопасным, иначе любая ошибка в нём сломает вообще все запросы страницы.
         let onWidgetRequestSafe = eslSafe(function (url) {
             if (typeof url === 'string' && url.indexOf('widgetData') !== -1) {
@@ -616,7 +616,7 @@ function isNumeric(value) {
                     });
                 }, 100)
             }
-            // typeEvent: 'trigger' — виджет сам переэмитит выбор после каждой перезагрузки сервисов (смена города и т.п.),
+            // typeEvent: 'trigger' - виджет сам переэмитит выбор после каждой перезагрузки сервисов (смена города и т.п.),
             // без фильтра это вызывает confirm -> ajax -> ререндер блока доставки -> виджет переинициализируется -> новый trigger -> бесконечный цикл
             if(data.typeDelivery === 'door' && data.typeEvent !== 'trigger') {
                 if(document.getElementById('terminalEsl')){
@@ -635,7 +635,7 @@ function isNumeric(value) {
             if (widgetWatchdogTimer) { clearTimeout(widgetWatchdogTimer); widgetWatchdogTimer = null }
 
             // Это событие наступает и когда с неверным ключом виджет фактически ничего не
-            // смог посчитать — просто с пустым списком служб. Кнопка перестаёт "грузиться",
+            // смог посчитать - просто с пустым списком служб. Кнопка перестаёт "грузиться",
             // но стоимость так и остаётся пустой без всякого объяснения. Пустой список
             // считаем таким же сбоем, как и таймаут.
             let hasServices = Array.isArray(event.detail) ? event.detail.length > 0 : !!event.detail
@@ -806,6 +806,23 @@ function isNumeric(value) {
 
     BX.namespace('BX.EShopLogistic.OrderAjaxComponent');
 
+    /** true, если в ответе чекаута служба eShopLogistic помечена сервером как недоступная
+     * (ComponentOrder: eslog-service-not-configured) или не рассчитанная (widgetEslNotCalc). */
+    function eslServerRejectedSelection(result) {
+        var list = result && result.order && result.order.DELIVERY;
+        if (!list) {
+            return false;
+        }
+        var keys = Object.keys(list);
+        for (var i = 0; i < keys.length; i++) {
+            var desc = String((list[keys[i]] && list[keys[i]].DESCRIPTION) || '');
+            if (desc.indexOf('eslog-service-not-configured') !== -1 || desc.indexOf('widgetEslNotCalc') !== -1) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     function formatPriceWithSpace(price) {
         price = parseInt(price, 10);
         if (isNaN(price)) return price;
@@ -826,7 +843,7 @@ function isNumeric(value) {
             if (!BX.Sale || !BX.Sale.OrderAjaxComponent || !BX.Sale.OrderAjaxComponent.startLoader())
                 return;
 
-            // Лоадер чекаута уже показан — любая ошибка ниже без endLoader() оставила бы
+            // Лоадер чекаута уже показан - любая ошибка ниже без endLoader() оставила бы
             // покупателя с вечно крутящимся чекаутом.
             try {
                 BX.Sale.OrderAjaxComponent.firstLoad = false;
@@ -860,12 +877,17 @@ function isNumeric(value) {
                 url: BX.Sale.OrderAjaxComponent.ajaxUrl,
                 data: data,
                 onsuccess: function (result) {
-                    // Подмена цены — наша «надстройка»: если она не удалась, чекаут всё равно
+                    // Подмена цены - наша «надстройка»: если она не удалась, чекаут всё равно
                     // должен обновиться штатным ответом сервера.
                     try {
-                        result.order.TOTAL.DELIVERY_PRICE_FORMATED = resultEsl.price + ' &#8381;';
-                        result.order.TOTAL.DELIVERY_PRICE = resultEsl.price;
-                        result.order.TOTAL.ORDER_TOTAL_PRICE_FORMATED = formatPriceWithSpace(result.order.TOTAL.ORDER_PRICE + resultEsl.price) + " &#8381;"
+                        // Сервер не принял выбор (для службы нет профиля в Битриксе - "служба
+                        // недоступна", или доставка не рассчитана): цену виджета не подставляем,
+                        // иначе в "Доставка" и "Итого" попадает цена недоступной службы.
+                        if (!eslServerRejectedSelection(result)) {
+                            result.order.TOTAL.DELIVERY_PRICE_FORMATED = resultEsl.price + ' &#8381;';
+                            result.order.TOTAL.DELIVERY_PRICE = resultEsl.price;
+                            result.order.TOTAL.ORDER_TOTAL_PRICE_FORMATED = formatPriceWithSpace(result.order.TOTAL.ORDER_PRICE + resultEsl.price) + " &#8381;"
+                        }
                     } catch (e) {
                         eslLogError(e);
                     }

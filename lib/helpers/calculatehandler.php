@@ -37,7 +37,7 @@ class CalculateHandler
     private static $realCalculationErrors = [];
 
     /** Выполняет $callback с гарантированно реальным расчётом доставки (без нулевой заглушки
-     * режима виджета). Используется на всех точках сохранения заказа — признак "это финальное
+     * режима виджета). Используется на всех точках сохранения заказа - признак "это финальное
      * сохранение" определяется сервером, а не клиентским параметром запроса.
      * @param callable $callback
      * @return mixed результат $callback
@@ -128,7 +128,7 @@ class CalculateHandler
         if ($addressRequarOption) {
             $addressRequarIds = array_filter(array_map('trim', explode(',', $addressRequarOption)));
             // Перебираем в порядке из настройки (это приоритет), а не в порядке свойств заказа:
-            // первое заполненное свойство-местоположение даёт код, текстовое — название города.
+            // первое заполненное свойство-местоположение даёт код, текстовое - название города.
             $propsById = array();
             foreach ($props as $prop) {
                 if ($prop->isUtil()) continue;
@@ -151,7 +151,7 @@ class CalculateHandler
             }
         }
 
-        // Местоположение заказа — значение по умолчанию и запасной вариант, если текст
+        // Местоположение заказа - значение по умолчанию и запасной вариант, если текст
         // из поля адреса не распознается как город (см. resolveDestination).
         if (!$locationCode) {
             $locationCode = $deliveryLocationCode;
@@ -178,7 +178,7 @@ class CalculateHandler
             $resolved = LocationHandler::resolveCityFromText($addressFieldCityName);
             $deliveriesListTo = $resolved['parsedCity'] ?? [];
         }
-        // Текст не распознан как город — берём местоположение заказа, если оно есть
+        // Текст не распознан как город - берём местоположение заказа, если оно есть
         if (empty($deliveriesListTo) && $locationCode && $locationCode !== $addressFieldCityName) {
             $deliveriesListTo = LocationHandler::getAvailableDeliveriesByLocation($locationCode);
         }
@@ -188,8 +188,8 @@ class CalculateHandler
     /** Доступна ли служба в городе доставки заказа. Нужна для служб, у которых город
      * отправления задан в ЛК eShopLogistic и в данных модуля его нет (Dostavista возит только
      * внутри своего города): пробный расчёт без адреса. Ответы API:
-     * 422 — служба в этом городе не работает (скрываем);
-     * 428 — служба работает, но для расчёта нужен точный адрес (показываем с полем адреса).
+     * 422 - служба в этом городе не работает (скрываем);
+     * 428 - служба работает, но для расчёта нужен точный адрес (показываем с полем адреса).
      * Сбой API/сети службу не скрывает: она остаётся в списке, а ошибку покажет обычный расчёт.
      * Результат кэшируется по городу на час.
      * @param Sale\Shipment $shipment
@@ -242,7 +242,7 @@ class CalculateHandler
         $isUnavailable = !$isOk && $status === 422;
         $needsAddress = $status === 428;
 
-        // Сбой API/сети не кэшируем — проверим на следующем запросе.
+        // Сбой API/сети не кэшируем - проверим на следующем запросе.
         if ($isOk || $isUnavailable || $needsAddress) {
             if ($cache->startDataCache()) {
                 $cache->endDataCache(array('available' => !$isUnavailable));
@@ -252,12 +252,12 @@ class CalculateHandler
         return !$isUnavailable;
     }
 
-    /** Город отправки для расчёта: в обычном режиме — параметр "Город-отправитель"
+    /** Город отправки для расчёта: в обычном режиме - параметр "Город-отправитель"
      * профиля. В режиме виджета (frame_lib) профили одной службы склеены в один пункт, и
      * город выбирает покупатель в окне виджета: для нового заказа на витрине берём его выбор
-     * (ComponentOrder::getWidgetSenderCity), для уже сохранённого — город, записанный при
+     * (ComponentOrder::getWidgetSenderCity), для уже сохранённого - город, записанный при
      * оформлении в ESHOPLOGISTIC_SHIPPING_METHODS.sender_fias, иначе параметр профиля.
-     * @return array{fias:string, name:string, region:string}|null null — город из ЛК
+     * @return array{fias:string, name:string, region:string}|null null - город из ЛК
      */
     private static function resolveSenderCity(Sale\Order $order, $service, $type, $profileConfig)
     {
@@ -317,7 +317,7 @@ class CalculateHandler
 
         $orderData['offers'] = OrderHandler::getCurrentBasketItems($basket);
 
-        // Город отправки (SenderCities) уходит в API как orderData['from'] (FIAS) — так он
+        // Город отправки (SenderCities) уходит в API как orderData['from'] (FIAS) - так он
         // попадает и в хэш кэша расчёта, и в EVENT_BEFORE_CALCULATE. Без него `from` в
         // запросе нет, и API считает от города, заданного на ключе в ЛК eShopLogistic.
         $senderCity = self::resolveSenderCity($order, $service, $type, $profileConfig);
@@ -326,7 +326,7 @@ class CalculateHandler
         }
 
         // Наличие на складе, обслуживающем город покупателя (StoreStock). На чекауте такие
-        // профили уже скрыты в isCompatible(), здесь — страховка для остальных путей расчёта.
+        // профили уже скрыты в isCompatible(), здесь - страховка для остальных путей расчёта.
         if (!StoreStock::isOrderAvailable($order)) {
             $result->addError(new \Bitrix\Main\Error($configClass->stockError));
             return $result;
@@ -367,7 +367,7 @@ class CalculateHandler
 
         $event = new Event(Config::MODULE_ID, Config::EVENT_BEFORE_CALCULATE, array(
             'shipment' => $shipment,
-            // 'order' и 'basket' — для обработчика: значения
+            // 'order' и 'basket' - для обработчика: значения
             // свойства заказа (order->getPropertyCollection()) или реальных данных товара из
             // каталога (basketItem->getProductId() + CIBlockElement::GetByID/ProductTable).
             'order' => $order,
@@ -474,7 +474,7 @@ class CalculateHandler
             }
 
             // Ответ API с ошибкой (422 и т.п.) приходит без msg: текст лежит в errors
-            // ({"to": "Ошибка определения города-получателя..."}) и http_status_message —
+            // ({"to": "Ошибка определения города-получателя..."}) и http_status_message -
             // иначе покупатель видел в карточке доставки пустое "Error: ".
             if (!$errorString) {
                 $texts = [];
@@ -501,29 +501,29 @@ class CalculateHandler
     }
 
     /** Bitrix Sale (sale.order.ajax) вызывает calculate() у CHECKED-профиля безусловно на
-     * КАЖДОМ построении заказа — и на обычном рендере/refresh страницы оформления (там
+     * КАЖДОМ построении заказа - и на обычном рендере/refresh страницы оформления (там
      * Order создаётся заново и отбрасывается после вывода), и на реальном подтверждении
      * заказа (processOrderAction(): isOrderConfirmed = POST + confirmorder=Y, единственный
      * случай, когда посчитанная тут цена реально попадёт в сохранённый заказ).
      * В режиме виджета (frame_lib) чекаут показывает один смёрженный пункт "Калькулятор
-     * доставки eShopLogistic" — цену/срок берёт из данных виджета или сессии (см.
+     * доставки eShopLogistic" - цену/срок берёт из данных виджета или сессии (см.
      * ComponentOrder::orderDeliveryBuildListFrame), а результат ЭТОГО расчёта отбрасывает
      * целиком. Поэтому на всех НЕ-подтверждающих запросах реальный POST на api.esplc.ru тут
-     * не нужен — только на реальном оформлении заказа, где считаем как обычно, и в админке
+     * не нужен - только на реальном оформлении заказа, где считаем как обычно, и в админке
      * (ADMIN_SECTION), которая не проходит через виджет и должна видеть настоящую цену при
      * просмотре/правке заказа.
-     * ВАЖНО: используемый на сайте компонент — sale.order.ajax (не старый sale.order), и его
+     * ВАЖНО: используемый на сайте компонент - sale.order.ajax (не старый sale.order), и его
      * фронтенд на кнопке "Оформить заказ" шлёт action=saveOrderAjax (см. bootstrap_v4/order_ajax.js,
-     * OrderAjaxComponent.sendRequest) — параметра confirmorder в этом запросе нет вообще, это
+     * OrderAjaxComponent.sendRequest) - параметра confirmorder в этом запросе нет вообще, это
      * поле от старого не-ajax компонента. Проверка по confirmorder здесь была всегда false,
-     * поэтому реальный расчёт не выполнялся никогда и в заказ уходила нулевая цена — см. class.php
-     * sale.order.ajax: $this->action === 'saveOrderAjax' (а не confirmorder) — тот же признак,
+     * поэтому реальный расчёт не выполнялся никогда и в заказ уходила нулевая цена - см. class.php
+     * sale.order.ajax: $this->action === 'saveOrderAjax' (а не confirmorder) - тот же признак,
      * которым сам Bitrix определяет подтверждение заказа.
-     * БЕЗОПАСНОСТЬ: action=saveOrderAjax — клиентский параметр, поэтому он не может быть
+     * БЕЗОПАСНОСТЬ: action=saveOrderAjax - клиентский параметр, поэтому он не может быть
      * единственной защитой от сохранения заказа с нулевой ценой. Любое сохранение нового
      * заказа (sale.order.ajax, "заказ в один клик", не-AJAX submit, кастомные формы) проходит
      * через ComponentOrder::saleOrderBeforeSaved(), который пересчитывает доставку внутри
-     * withRealCalculation() — там заглушка отключена. Уже сохранённые заказы заглушку не
+     * withRealCalculation() - там заглушка отключена. Уже сохранённые заказы заглушку не
      * получают никогда (пересчёт Bitrix при их изменении должен давать реальную цену).
      * @param Sale\Shipment $shipment
      * @return bool

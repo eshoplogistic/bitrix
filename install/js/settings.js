@@ -343,7 +343,7 @@ function initSettingsTable(table) {
 }
 
 // Настройки модуля рендерятся через __AdmSettingsDrawList (bitrix/modules/main/admin/settings.php),
-// который умеет только text/checkbox/selectbox/... — нативного type=time там нет. Поля времени
+// который умеет только text/checkbox/selectbox/... - нативного type=time там нет. Поля времени
 // заявлены как обычный "text" (см. options.php), здесь донастраиваем их в реальный time-picker.
 var ESL_TIME_FIELDS = ['sender-time-from-delline', 'sender-time-to-delline'];
 
@@ -367,12 +367,12 @@ function convertDateFields(table) {
     });
 }
 
-// Условная видимость полей — портировано из МойСклад (Iframe.php:
+// Условная видимость полей - портировано из МойСклад (Iframe.php:
 // visible_by_params_parent). Контроллер (чекбокс/селект) хранит значение, при
 // совпадении с которым перечисленные поля показываются, иначе скрываются. Поля
 // адресуются по name, как и везде в этом файле (совпадает с ключом настройки).
 var ESL_VISIBILITY_RULES = [
-    // ПЭК: физлицо (3) — документ и ФИО, юрлицо/ИП (1/2) — реквизиты организации (WP 3.2.10).
+    // ПЭК: физлицо (3) - документ и ФИО, юрлицо/ИП (1/2) - реквизиты организации (WP 3.2.10).
     { controller: 'sender-org-type-pecom', values: ['3'], targets: [
         'sender-identity-type-pecom', 'sender-identity-series-pecom', 'sender-identity-number-pecom',
         'sender-identity-date-pecom', 'sender-identity-first-name-pecom', 'sender-identity-last-name-pecom',
@@ -384,7 +384,7 @@ var ESL_VISIBILITY_RULES = [
     { controller: 'sender-type-baikal', values: ['1'], targets: ['sender-org-form-baikal', 'sender-company-baikal', 'sender-inn-baikal', 'sender-kpp-baikal'] },
     { controller: 'sender-type-baikal', values: ['2'], targets: ['sender-identity-series-baikal', 'sender-identity-number-baikal'] },
     // Ключ widget (и ключи для доп. сайтов) нужен только корзинному виджету.
-    // Блок доп. сайтов — 'note' без единого name (widget_key_site[<SITE_ID>]),
+    // Блок доп. сайтов - 'note' без единого name (widget_key_site[<SITE_ID>]),
     // поэтому адресуется классом обёртки (см. eslWidgetKeySitesField в options.php).
     { controller: 'frame_lib', values: ['1'], targets: ['widget_key', '.esl-sitekeys-wrap'] },
     // Наличие на складах (Helpers\StoreStock): параметры нужны только при включённой проверке.
@@ -444,8 +444,8 @@ function wireVisibilityRules(table) {
 }
 
 // Кнопки вида "Поиск терминала" рендерятся options.php отдельной строкой (см.
-// __AdmSettingsDrawRow — у 'note'-элементов нет своей ячейки-лейбла, только
-// colspan=2), но по смыслу относятся к полю в предыдущей строке — переносим их
+// __AdmSettingsDrawRow - у 'note'-элементов нет своей ячейки-лейбла, только
+// colspan=2), но по смыслу относятся к полю в предыдущей строке - переносим их
 // в ячейку с инпутом, чтобы они стояли рядом, а не отдельным блоком снизу.
 function relocateInlineButtons(table) {
     Array.prototype.slice.call(table.querySelectorAll('.esl-inline-btn')).forEach(function (btn) {
@@ -719,17 +719,17 @@ function wireToolbar(table, sections) {
     syncActions();
 }
 
-// Панель приоритета источников габарита (options.php: eslDimensionPriorityField) —
+// Панель приоритета источников габарита (options.php: eslDimensionPriorityField) -
 // три скрытых поля dimension_priority_{width,height,length}, каждое хранит JSON-список
 // {source,code,name,unit}. Состояние живёт только в этом JSON (не дублируется отдельным
-// JS-объектом), поэтому каждое изменение — это "прочитать -> изменить -> записать ->
+// JS-объектом), поэтому каждое изменение - это "прочитать -> изменить -> записать ->
 // перерисовать" в одном месте (eslDimSetList), исключая рассинхрон.
-// Строки — в lang/ru/js/settings.js.php (см. 'lang' у settings_lib в include.php),
+// Строки - в lang/ru/js/settings.js.php (см. 'lang' у settings_lib в include.php),
 // читаем через BX.message(). Именно функциями, а не var-объектом на верхнем уровне
-// файла: BX.message() на верхнем уровне settings.js уже один раз ловил гонку —
+// файла: BX.message() на верхнем уровне settings.js уже один раз ловил гонку -
 // в момент разбора этого файла браузером сообщения из lang-бандла ещё не факт что
 // подгружены, а на верхнем уровне это выполняется немедленно. Внутри функций
-// (вызываются позже, из BX.ready/по клику) это безопасно — так и делают все
+// (вызываются позже, из BX.ready/по клику) это безопасно - так и делают все
 // остальные BX.message() в этом файле.
 var ESL_DIM_AXES = ['width', 'height', 'length'];
 
@@ -847,7 +847,7 @@ window.eslDimAdd = function (axis, source, code, name) {
 };
 
 function eslDimInit() {
-    // Габариты по умолчанию: 0 и пусто — одно и то же ("не задано"). Ранее сохранённый
+    // Габариты по умолчанию: 0 и пусто - одно и то же ("не задано"). Ранее сохранённый
     // ноль показываем пустым полем с подсказкой, при сохранении он и запишется пустым.
     ['width_default', 'height_default', 'length_default'].forEach(function (name) {
         var input = document.querySelector('input[name="' + name + '"]');
@@ -865,7 +865,7 @@ BX.ready(eslDimInit);
 
 
 // ---------- Поле для адреса доставки (options.php, api_address_requar) ----------
-// Порядок выбранных полей — приоритет поиска адреса. Штатный multiselect остаётся
+// Порядок выбранных полей - приоритет поиска адреса. Штатный multiselect остаётся
 // в форме (скрытым) и сохраняется как обычно: он отправляет значения в порядке
 // <option> в DOM, поэтому при каждом изменении выбранные <option> переставляются
 // в начало в порядке списка. Состояние живёт только в самом <select>.
@@ -876,7 +876,7 @@ function eslAddressOrderSelected(select) {
 
 function eslAddressOrderApply(select, orderedOptions) {
     Array.prototype.forEach.call(select.options, function (o) { o.selected = false; });
-    // insertBefore в обратном порядке — выбранные оказываются в начале по порядку
+    // insertBefore в обратном порядке - выбранные оказываются в начале по порядку
     for (var i = orderedOptions.length - 1; i >= 0; i--) {
         orderedOptions[i].selected = true;
         select.insertBefore(orderedOptions[i], select.firstChild);
@@ -946,7 +946,7 @@ function eslAddressOrderRender(select, widget) {
         rows.appendChild(row);
     });
 
-    // Выпадающий список "Добавить поле" — только невыбранные
+    // Выпадающий список "Добавить поле" - только невыбранные
     add.innerHTML = '';
     var placeholder = document.createElement('option');
     placeholder.value = '';
@@ -1131,7 +1131,7 @@ BX.ready(eslSenderCitiesInit);
 
 // ---------- Наличие на складах: склад -> города покупателей (options.php, eslStockStoresField) ----------
 // Выбор хранится JSON-объектом {ID склада: [коды местоположений]} в скрытом поле
-// stock_store_locations. Подписи выбранных зон приходят в data-stores, найденные — из поиска.
+// stock_store_locations. Подписи выбранных зон приходят в data-stores, найденные - из поиска.
 
 var eslStockStoresLabels = {};
 
@@ -1321,7 +1321,7 @@ function eslStockStoresRender() {
     eslStockWarningUpdate();
 }
 
-// Предупреждение под таблицей складов: проверка включена, но ни у одного склада нет городов —
+// Предупреждение под таблицей складов: проверка включена, но ни у одного склада нет городов -
 // StoreStock никого не проверит.
 function eslStockWarningUpdate() {
     var warning = document.querySelector('.esl-stock-warning');
@@ -1346,18 +1346,18 @@ BX.ready(eslStockStoresInit);
 
 // =============================================================================
 // Проверка полей страницы настроек в реальном времени (только на стороне браузера).
-// Валидатор ничего не меняет в значениях — сохраняется ровно то, что введено. Правила
+// Валидатор ничего не меняет в значениях - сохраняется ровно то, что введено. Правила
 // взяты из того, как настройки используются в коде модуля:
 // - вес/габариты по умолчанию читаются через (int) (Helpers\OrderHandler,
-//   Event\ComponentOrder): дробная часть отбрасывается, пустой вес становится 0 —
+//   Event\ComponentOrder): дробная часть отбрасывается, пустой вес становится 0 -
 //   поэтому вес целый от 1, габариты целые от 0;
 // - реквизиты, контакты, паспорт, время забора и габариты объединённого места уходят
-//   в запрос выгрузки как есть — проверяются те же форматы, что и на форме выгрузки;
-// - коды терминалов, складов, характера груза и т.п. у ТК бывают любого вида —
+//   в запрос выгрузки как есть - проверяются те же форматы, что и на форме выгрузки;
+// - коды терминалов, складов, характера груза и т.п. у ТК бывают любого вида -
 //   их формат не проверяется;
 // - поля, скрытые правилами видимости (ESL_VISIBILITY_RULES и др.), не используются
 //   при выгрузке и не проверяются. Поля в неактивной вкладке ТК или в свёрнутой
-//   карточке сохраняются вместе с формой — их проверяем.
+//   карточке сохраняются вместе с формой - их проверяем.
 // =============================================================================
 
 var ESL_SET_RF_PASSPORT_TYPES = ['passport', '10'];
@@ -1409,7 +1409,7 @@ function eslSetRowLabel(el) {
 }
 
 // Общий ключ widget нужен, если хотя бы у одного сайта нет своего ключа (у такого сайта
-// виджет берёт общий ключ, а при пустом молча не выводится — ComponentOrder).
+// виджет берёт общий ключ, а при пустом молча не выводится - ComponentOrder).
 function eslSetWidgetKeyRequired(form) {
     var frameLib = eslSetByName(form, 'frame_lib');
     if (!frameLib || !frameLib.checked) {
@@ -1426,7 +1426,7 @@ function eslSetCheckField(form, el) {
     var value = raw.trim();
 
     // Без ключа API модуль не авторизуется в eShopLogistic: не работают ни расчёт,
-    // ни выгрузка. Остальные настройки страницы можно оставить пустыми — они нужны
+    // ни выгрузка. Остальные настройки страницы можно оставить пустыми - они нужны
     // только тем, кто пользуется соответствующей функцией или ТК.
     if (name === 'api_key' && value === '') {
         return eslSetMsg('API_KEY_REQUIRED');
@@ -1436,12 +1436,12 @@ function eslSetCheckField(form, el) {
         return eslSetMsg('WIDGET_KEY_REQUIRED');
     }
 
-    // Группы оплат: пересечение — предупреждение (eslSetCheckWarning), не ошибка.
+    // Группы оплат: пересечение - предупреждение (eslSetCheckWarning), не ошибка.
     if (ESL_SET_PAYMENT_GROUPS.indexOf(name) !== -1) {
         return null;
     }
 
-    // Ключи API/виджета вставляют копированием — лишний пробел или перенос строки
+    // Ключи API/виджета вставляют копированием - лишний пробел или перенос строки
     // ломает авторизацию, а в самих ключах пробелов не бывает.
     if (/^(api_key|api_yamap_key|widget_key)$|^widget_key_site\[/.test(name)) {
         return /\s/.test(raw) && value !== '' ? eslSetMsg('SPACES') : null;
@@ -1465,7 +1465,8 @@ function eslSetCheckField(form, el) {
     if (/^sender-email(-|$)/.test(name)) {
         return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? null : eslSetMsg('EMAIL');
     }
-    if (/-inn-|^sender-inn-/.test(name)) {
+    // receiver-inn-props[] - список свойств заказа, откуда брать ИНН, а не сам ИНН.
+    if (/-inn-|^sender-inn-/.test(name) && !/-props(\[|$)/.test(name)) {
         return /^(\d{10}|\d{12})$/.test(value) ? null : eslSetMsg('INN');
     }
     if (/-kpp-/.test(name)) {
@@ -1511,7 +1512,7 @@ function eslSetCheckField(form, el) {
     return null;
 }
 
-// Предупреждение (не мешает сохранению) или null — для настроек, которые могли
+// Предупреждение (не мешает сохранению) или null - для настроек, которые могли
 // выставить намеренно, но обычно это ошибка.
 function eslSetCheckWarning(form, el) {
     // Платёжная система учитывается только в первой подходящей группе
@@ -1544,7 +1545,7 @@ function eslSetCheckWarning(form, el) {
 
     // Агент отслеживает только заказы в выбранных статусах (UnloadingHandler). Если
     // статус "после выгрузки" в этот список не входит, агент перестанет обновлять
-    // заказ сразу после выгрузки. Пустой список — агент работает со всеми статусами.
+    // заказ сразу после выгрузки. Пустой список - агент работает со всеми статусами.
     if (el.name === 'after-unloading-status' || el.name === 'cron-status-unloading[]') {
         var after = eslSetByName(form, 'after-unloading-status');
         var cron = eslSetByName(form, 'cron-status-unloading[]');
@@ -1572,7 +1573,7 @@ function eslSetShowWarning(el, message) {
 
 // Поле проверяется, если оно уходит с формой и не скрыто правилом видимости (у таких
 // строк выставлен hidden). Скрытая вкладка ТК, свёрнутая карточка и неактивная вкладка
-// Bitrix поле не исключают — оно всё равно сохраняется.
+// Bitrix поле не исключают - оно всё равно сохраняется.
 function eslSetIsActive(form, el) {
     if (!el.name || el.disabled || el.type === 'hidden' || el.type === 'button' || el.type === 'submit') {
         return false;
@@ -1596,7 +1597,7 @@ function eslSetFieldLabel(el) {
         return site ? site.textContent.trim() : el.name;
     }
     var text = eslSetRowLabel(el);
-    // В сводке поля ТК подписываем названием службы — подписи у разных ТК одинаковые.
+    // В сводке поля ТК подписываем названием службы - подписи у разных ТК одинаковые.
     var panel = el.closest('section[role="tabpanel"]');
     var heading = panel && panel.querySelector('h3');
     return heading ? heading.textContent.trim() + ': ' + text : text;
@@ -1640,7 +1641,7 @@ function eslSetShowError(el, message) {
     }
 }
 
-// Сводка ошибок — над кнопкой "Сохранить", чтобы её было видно с любой вкладки.
+// Сводка ошибок - над кнопкой "Сохранить", чтобы её было видно с любой вкладки.
 function eslSetSummary(form, errors) {
     var box = form.querySelector('.esl-set-summary');
     if (!errors.length) {
@@ -1685,7 +1686,7 @@ function eslSetReveal(el) {
     }, 0);
 }
 
-// submitted — была попытка сохранения: тогда показываем все ошибки и сводку.
+// submitted - была попытка сохранения: тогда показываем все ошибки и сводку.
 function eslSettingsValidate(form, reveal) {
     var state = form.eslSetValidation;
     var errors = [];
@@ -1745,12 +1746,20 @@ function eslSettingsWireValidation(form) {
             eslSettingsValidate(form, false);
         }
     });
-    // Захват — раньше остальных обработчиков отправки; при ошибках форма не уходит.
+    // Захват - раньше остальных обработчиков отправки; при ошибках форма не уходит.
     form.addEventListener('submit', function (event) {
         form.eslSetValidation.submitted = true;
         if (!eslSettingsValidate(form, true)) {
             event.preventDefault();
             event.stopImmediatePropagation();
+            // Кнопку "Применить"/"Сохранить" при клике блокирует ядро (BX.adminPanel.showWait,
+            // отложенно через BX.defer - setTimeout 10 мс). Форма не ушла - снимаем блокировку
+            // позже ядра, иначе после исправления полей сохранить можно только перезагрузкой.
+            if (window.BX && BX.adminPanel && BX.adminPanel.closeWait) {
+                setTimeout(function () {
+                    BX.adminPanel.closeWait();
+                }, 50);
+            }
         }
     }, true);
 

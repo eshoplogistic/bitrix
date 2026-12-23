@@ -24,7 +24,7 @@ $MESS['ESHOP_LOGISTIC_SETTINGS_ADDR_DOWN'] = 'Ниже по приоритету
 // Проверка полей страницы настроек (eslSettingsValidate в settings.js)
 $MESS['ESHOP_LOGISTIC_SETTINGS_VALIDATE_TITLE'] = 'Настройки не сохранены - проверьте поля:';
 $MESS['ESHOP_LOGISTIC_SETTINGS_VALIDATE_SPACES'] = 'уберите пробелы и переносы строк - в ключе их не бывает';
-$MESS['ESHOP_LOGISTIC_SETTINGS_VALIDATE_WEIGHT_DEFAULT'] = 'целое число не меньше 1 — дробная часть при расчёте отбрасывается';
+$MESS['ESHOP_LOGISTIC_SETTINGS_VALIDATE_WEIGHT_DEFAULT'] = 'целое число не меньше 1 - дробная часть при расчёте отбрасывается';
 $MESS['ESHOP_LOGISTIC_SETTINGS_VALIDATE_DIMENSION_DEFAULT'] = 'целое неотрицательное число';
 $MESS['ESHOP_LOGISTIC_SETTINGS_VALIDATE_PHONE'] = 'телефон должен содержать от 10 до 15 цифр (допустимы +, пробелы, скобки и дефис)';
 $MESS['ESHOP_LOGISTIC_SETTINGS_VALIDATE_EMAIL'] = 'неверный формат e-mail';

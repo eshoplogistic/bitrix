@@ -1,6 +1,6 @@
 // Перерасчёт доставки заказа менеджером (портировано из WP: assets/js/admin-delivery.js).
 // Окно открывается кнопкой "Перерасчёт доставки" в контекстном меню страницы заказа
-// (Unloading::OrderDetailAdminContextMenuShow). Серверная часть — lib/controller/admindelivery.php.
+// (Unloading::OrderDetailAdminContextMenuShow). Серверная часть - lib/controller/admindelivery.php.
 (function () {
     'use strict';
 
@@ -27,7 +27,7 @@
     };
 
     // BX.ajax.runAction возвращает BX.Promise: его цепочки .then() ведут себя не как у
-    // нативного Promise (следующий .then не вызывается) — оборачиваем в нативный.
+    // нативного Promise (следующий .then не вызывается) - оборачиваем в нативный.
     var run = function (action, data) {
         return new Promise(function (resolve, reject) {
             BX.ajax.runAction(ACTION_PREFIX + action, {data: data}).then(
@@ -104,7 +104,7 @@
         if ((context.senders || []).length) {
             sender.value = context.from || '';
         } else {
-            // Список "Города отправки" не задан — считаем от города из ЛК eShopLogistic
+            // Список "Города отправки" не задан - считаем от города из ЛК eShopLogistic
             q('[data-sender-wrap]').hidden = true;
         }
         cityInput.value = context.city || '';
@@ -167,7 +167,7 @@
             button.addEventListener('click', function () { dialog.close(); });
         });
         q('[data-restart]').addEventListener('click', function () {
-            // SDK монтируется при выполнении скрипта только один раз за загрузку страницы —
+            // SDK монтируется при выполнении скрипта только один раз за загрузку страницы -
             // для нового контейнера и data-controller с новым токеном нужен новый документ.
             sessionStorage.setItem(RESTART_KEY + orderId, '1');
             window.location.reload();

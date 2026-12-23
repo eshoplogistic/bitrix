@@ -26,7 +26,7 @@ class Unloading
 
     private $deliveryEsl = false;
     private $shippingMethods = [];
-    /** Текст ошибки последнего saveShippingMethodsAnswer(), null — сохранено успешно */
+    /** Текст ошибки последнего saveShippingMethodsAnswer(), null - сохранено успешно */
     private $lastSaveError = null;
     /** Причина, по которой defaultFieldApiCreate() не собрал запрос (текст для менеджера). */
     private $lastBuildError = null;
@@ -89,17 +89,17 @@ class Unloading
     {
         $moduleId = Config::MODULE_ID;
         $elementId = (int)$_REQUEST['ID'];
-        // ?esl_debug=1 на странице заказа — показывает в диалоге сброса выгрузки тестовую
+        // ?esl_debug=1 на странице заказа - показывает в диалоге сброса выгрузки тестовую
         // кнопку "Сбросить локально" (без отмены заказа у ТК), см. clearstatus.php.
         $debugParam = (($_GET['esl_debug'] ?? '') === '1') ? '&esl_debug=1' : '';
         $currectDeliveryEsl = null;
         $checkUnloading = false;
 
-        // OnAdminContextMenuShow — общее событие ядра для контекстного меню ЛЮБОГО
+        // OnAdminContextMenuShow - общее событие ядра для контекстного меню ЛЮБОГО
         // списка в админке (сайты, каталог, пользователи и т.д.), не только заказов.
         // Без этой проверки loadShippingMethodsAnswer() ниже вызывает Sale\Order::load()
         // с чужим ID (или 0 на страницах без параметра ID), а тот бросает
-        // ArgumentNullException — страница вроде "Список сайтов" падает с ошибкой.
+        // ArgumentNullException - страница вроде "Список сайтов" падает с ошибкой.
         $isOrderPage = $_SERVER['REQUEST_METHOD'] == 'GET' && $elementId > 0
             && in_array($GLOBALS['APPLICATION']->GetCurPage(), array(
                 '/bitrix/admin/sale_order_edit.php',
@@ -120,7 +120,7 @@ class Unloading
             );
         } else {
             // Обновление/проверка статуса, печать и удаление работают только с заказом,
-            // уже созданным у ТК (нужен order.id из ответа), — до выгрузки их не показываем.
+            // уже созданным у ТК (нужен order.id из ответа), - до выгрузки их не показываем.
             $arReports[] = array(
                 "TEXT" => Loc::GetMessage("ESHOP_LOGISTIC_UNLOADING_ORDER_UPDATE"),
                 "ACTION" => "(new BX.CAdminDialog({
@@ -169,7 +169,7 @@ class Unloading
             // сама логика в install/js/admin.js (unloading_lib), тут только подключение файла.
             \CUtil::InitJSCore(['unloading_lib']);
             $order = Sale\Order::load($elementId);
-            // Перерасчёт доставки менеджером (окно с виджетом, Controller\AdminDelivery) — для
+            // Перерасчёт доставки менеджером (окно с виджетом, Controller\AdminDelivery) - для
             // любой службы модуля, не только поддерживающих выгрузку, и только до выгрузки в ТК.
             if ($order && AdminDelivery::canShowButton($order)) {
                 \CUtil::InitJSCore(['admin_delivery_lib']);
@@ -212,9 +212,9 @@ class Unloading
         }
     }
 
-    /** sale:onSaleAdminOrderInfoBlockShow — строка "Выгрузка в ТК" в верхнем блоке
+    /** sale:onSaleAdminOrderInfoBlockShow - строка "Выгрузка в ТК" в верхнем блоке
      * просмотра/редактирования заказа (под Ф.И.О./E-Mail/Телефон): без неё по странице
-     * заказа не видно, выгружен ли он, — только по составу пунктов меню "Выгрузка заказов".
+     * заказа не видно, выгружен ли он, - только по составу пунктов меню "Выгрузка заказов".
      * @param \Bitrix\Main\Event $event
      * @return EventResult|null
      */
@@ -252,8 +252,8 @@ class Unloading
         if ($carrierOrderId === '') {
             $value = '<span style="color:#9a9a9a">' . Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_INFO_NOT_UNLOADED') . '</span>';
         } else {
-            // Номер ТК (state.number) — тот, что видит менеджер в ЛК перевозчика; order.id
-            // у части служб (СДЭК) — внутренний uuid, показываем его, только пока номера нет.
+            // Номер ТК (state.number) - тот, что видит менеджер в ЛК перевозчика; order.id
+            // у части служб (СДЭК) - внутренний uuid, показываем его, только пока номера нет.
             $trackNumber = (string)($answer['state']['number'] ?? '');
             $parts = array(Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_INFO_UNLOADED', array(
                 '#ID#' => htmlspecialcharsbx($trackNumber !== '' ? $trackNumber : (string)$carrierOrderId),
@@ -275,7 +275,7 @@ class Unloading
             ),
         );
 
-        // Агент перестал опрашивать статус заказа (см. UnloadingHandler::MAX_FAILED_POLLS) —
+        // Агент перестал опрашивать статус заказа (см. UnloadingHandler::MAX_FAILED_POLLS) -
         // пункта "Выгрузить заказ" у выгруженного заказа нет, поэтому без этой строки менеджер
         // не узнает, что статус больше не обновляется, и не сможет выгрузить заказ заново.
         $pollingBan = $carrierOrderId !== '' ? UnloadingHandler::getPollingBan($order->getId()) : null;
@@ -348,13 +348,13 @@ class Unloading
 
     /** Службы, у которых номер/трек-код приходят не сразу при создании заказа, а с задержкой,
      * поэтому после создания их нужно опрашивать повторно (action=get).
-     * attempts   — сколько раз запрашивать статус
-     * firstDelay — пауза перед первым запросом, сек.
-     * retryDelay — пауза перед последующими попытками, сек.
+     * attempts   - сколько раз запрашивать статус
+     * firstDelay - пауза перед первым запросом, сек.
+     * retryDelay - пауза перед последующими попытками, сек.
      */
     private $pollAfterCreate = array(
         'sdek'  => array('attempts' => 1, 'firstDelay' => 3, 'retryDelay' => 3),
-        // ПЭК: два запроса (3 с + 2 с) укладываются в окно синхронного AJAX; не дождались —
+        // ПЭК: два запроса (3 с + 2 с) укладываются в окно синхронного AJAX; не дождались -
         // заявка остаётся "ожидает подтверждения", трек подхватит агент (как в WP 3.2.06).
         'pecom' => array('attempts' => 2, 'firstDelay' => 3, 'retryDelay' => 2),
         // Байкал Сервис: необязательный follow-up за номером/статусом (WP 3.2.07).
@@ -379,9 +379,9 @@ class Unloading
 
         try {
 
-        // Заказ уже выгружен (в свойстве есть номер заказа у ТК) — второй create создал бы
+        // Заказ уже выгружен (в свойстве есть номер заказа у ТК) - второй create создал бы
         // у ТК дубль. Кнопка "Выгрузить заказ" для такого заказа скрыта, но форму можно
-        // отправить повторно (вторая вкладка, кнопка "Назад", повтор POST). Перевыгрузка —
+        // отправить повторно (вторая вкладка, кнопка "Назад", повтор POST). Перевыгрузка -
         // только после удаления у ТК или сброса данных выгрузки.
         $unloadedId = $orderId > 0 ? $this->getUnloadedCarrierOrderId($orderId) : '';
         if ($unloadedId !== '') {
@@ -390,7 +390,7 @@ class Unloading
 
         $defaultParamsCreate = $this->defaultFieldApiCreate($data);
         if ($defaultParamsCreate === false) {
-            // Запрос не собран (нет службы, ключа API, неверные габариты и т.п.) — в API
+            // Запрос не собран (нет службы, ключа API, неверные габариты и т.п.) - в API
             // не обращаемся: раньше false уходил в sendExport() и запрос шёл с одним ключом.
             return ['errors' => ['request' => $this->lastBuildError ?: Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_BUILD_FAILED')]];
         }
@@ -400,20 +400,20 @@ class Unloading
 
         if (empty($result)) {
             // Client::request() возвращает null при сетевом сбое или невалидном/пустом
-            // ответе API (например, из-за неверного ключа) — без этого такой результат
+            // ответе API (например, из-за неверного ключа) - без этого такой результат
             // молча принимался за успех выгрузки заказа перевозчику.
             $result = ['errors' => ['request' => 'Empty or invalid API response']];
         }
 
         // API отдаёт ошибки create-запроса в двух разных формах в зависимости от типа
-        // сбоя: настоящая ошибка валидации полей — 'errors' в корне ответа (проверено
+        // сбоя: настоящая ошибка валидации полей - 'errors' в корне ответа (проверено
         // вживую), а общая ошибка выгрузки (в т.ч. фейковая, см. Config::API_FAKE_MODE=3)
-        // — 'errors' внутри 'data'. Раньше проверялся только корень, поэтому такой ответ
+        // - 'errors' внутри 'data'. Раньше проверялся только корень, поэтому такой ответ
         // (http_status 422) молча принимался за успешную выгрузку.
         if (!empty($result['data']['errors']) && !isset($result['errors'])) {
             $result['errors'] = $result['data']['errors'];
         }
-        // ПЭК может вернуть отказ уже в ответе create — в state.errors.
+        // ПЭК может вернуть отказ уже в ответе create - в state.errors.
         if (($data['delivery_id'] ?? '') === 'pecom' && !empty($result['data']['state']['errors']) && !isset($result['errors'])) {
             $result['errors'] = $result['data']['state']['errors'];
         }
@@ -427,7 +427,7 @@ class Unloading
             $shippingMethods = $this->saveShippingMethodsAnswer($orderId, $result['data'] ?? null);
 
             if ($this->lastSaveError !== null) {
-                // Заказ у ТК уже создан — сообщаем об этом явно, иначе пользователь
+                // Заказ у ТК уже создан - сообщаем об этом явно, иначе пользователь
                 // увидит в заказе "Выгрузить заказ" и выгрузит его в ТК второй раз.
                 return ['errors' => ['save' => Loc::getMessage('ESHOP_LOGISTIC_UNLOADING_SAVE_FAILED', array(
                     '#ID#' => $result['data']['order']['id'] ?? '-',
@@ -443,7 +443,7 @@ class Unloading
             }
 
             $trackOrderId = $shippingMethods['answer']['order']['id'];
-            // Остальные ТК — один best-effort get через 3 с (как в WP 3.2.15 и МС): номер и
+            // Остальные ТК - один best-effort get через 3 с (как в WP 3.2.15 и МС): номер и
             // трек у части служб (почта, Деловые линии и др.) появляются не сразу при создании.
             $poll = $this->pollAfterCreate[$deliveryId] ?? array('attempts' => 1, 'firstDelay' => 3, 'retryDelay' => 3);
             if ($deliveryId === 'pecom') {
@@ -462,7 +462,7 @@ class Unloading
                     // СДЭК принимает create() сразу ("accepted"), а валидирует заказ
                     // асинхронно: ошибка в get-ответе (например "выбранный тариф
                     // недоступен", http 422) означает, что ТК заказ отклонила и в ЛК его
-                    // нет. Сохранённый выше ответ create() откатываем — иначе меню заказа
+                    // нет. Сохранённый выше ответ create() откатываем - иначе меню заказа
                     // считает его выгруженным и не даёт выгрузить заново после исправления.
                     $this->saveShippingMethodsAnswer($orderId, null);
                     if (!empty($resultGet['data']['state']['errors'])) {
@@ -473,7 +473,7 @@ class Unloading
 
                 if (!$hasNumber) {
                     // Как в МС (UnloadingOrder::unloadingInit): заказ у СДЭК создан, номер
-                    // просто ещё не присвоен — это успешная выгрузка, а не ошибка. Раньше
+                    // просто ещё не присвоен - это успешная выгрузка, а не ошибка. Раньше
                     // менеджер видел ошибку при уже выгруженном заказе и мог выгрузить его
                     // повторно. Номер подтянет "Проверить статус" или агент UnloadingHandler.
                     if (self::isExportConfirmed($resultGet['data'] ?? null)) {
@@ -484,7 +484,7 @@ class Unloading
                 }
 
                 // Ответ create() содержит только внутренний uuid, номер СДЭК (по которому
-                // заказ ищут в ЛК) приходит в get — сохраняем и его. Не удалось — не страшно:
+                // заказ ищут в ЛК) приходит в get - сохраняем и его. Не удалось - не страшно:
                 // uuid из create() уже записан, выгрузка при этом успешна.
                 $this->saveShippingMethodsAnswer($orderId, $resultGet['data']);
                 $this->applyAfterExportStatus($orderId);
@@ -492,7 +492,7 @@ class Unloading
                 return $result;
             }
 
-            // ПЭК отклонил заявку при асинхронной проверке — в ЛК её нет, откатываем
+            // ПЭК отклонил заявку при асинхронной проверке - в ЛК её нет, откатываем
             // сохранённый ответ create(), чтобы заказ можно было выгрузить заново.
             if ($deliveryId === 'pecom' && !empty($resultGet['data']['state']['errors'])) {
                 $this->saveShippingMethodsAnswer($orderId, null);
@@ -502,7 +502,7 @@ class Unloading
             }
 
             // Остальные службы из pollAfterCreate (pecom, baikal): если трек/статус так и
-            // не пришёл — это не ошибка, а асинхронное подтверждение на стороне ТК. У ПЭК
+            // не пришёл - это не ошибка, а асинхронное подтверждение на стороне ТК. У ПЭК
             // заказ остаётся с флагом "ожидает подтверждения" до следующей проверки статуса
             // (вручную либо агентом UnloadingHandler).
             if (!$hasError && self::isExportConfirmed($resultGet['data'] ?? null)) {
@@ -557,8 +557,8 @@ class Unloading
         // Ядро (Sale\Internals\OrderPropsTable::validateValue) жёстко ограничивает значение
         // любого свойства заказа 500 символами, независимо от MAXLENGTH в настройках, и
         // сообщает об этом лишь warning'ом: save() "успешен", а значение не записано.
-        // Полный ответ create() (у СДЭК — точно) длиннее, поэтому заказ у ТК создавался,
-        // а в админке выглядел невыгруженным — без печати/удаления и с кнопкой "Выгрузить
+        // Полный ответ create() (у СДЭК - точно) длиннее, поэтому заказ у ТК создавался,
+        // а в админке выглядел невыгруженным - без печати/удаления и с кнопкой "Выгрузить
         // заказ" для повторной (дублирующей) выгрузки. Храним только нужные поля и
         // сверяем записанное с БД.
         $this->lastSaveError = null;
@@ -579,7 +579,7 @@ class Unloading
                     }
                     $answer = self::compactAnswer($answerData);
                     // Ответ get (опрос после create, см. pollAfterCreate) может не содержать
-                    // order.id — не теряем номер заказа у ТК, сохранённый из ответа create.
+                    // order.id - не теряем номер заказа у ТК, сохранённый из ответа create.
                     if (is_array($answer) && !isset($answer['order']['id']) && isset($shippingMethods['answer']['order']['id'])) {
                         $answer['order']['id'] = $shippingMethods['answer']['order']['id'];
                     }
@@ -615,13 +615,13 @@ class Unloading
         return $shippingMethods;
     }
 
-    /** Номер ТК (state.number) — в стандартное поле отгрузки "Идентификатор отправления"
+    /** Номер ТК (state.number) - в стандартное поле отгрузки "Идентификатор отправления"
      * (TRACKING_NUMBER): его видно в блоке "Отгрузка" заказа, покупателю в личном кабинете,
      * доступен почтовым шаблонам. Отдельным сохранением, после записи ответа ТК: отказ
      * сохранить отгрузку не должен выглядеть как неудачная выгрузка.
      * @param int $orderId
-     * @param string $trackNumber новый номер; '' — очистить
-     * @param string $onlyIfEquals очищать/менять только поле с этим значением ('' — любое)
+     * @param string $trackNumber новый номер; '' - очистить
+     * @param string $onlyIfEquals очищать/менять только поле с этим значением ('' - любое)
      */
     private static function syncShipmentTracking($orderId, $trackNumber, $onlyIfEquals = '')
     {
@@ -656,7 +656,7 @@ class Unloading
     }
 
     /** Оставляет из ответа ТК только поля, которые модуль читает потом из свойства заказа
-     * (номер заказа у ТК, трек, статус) — см. лимит 500 символов в saveShippingMethodsAnswer().
+     * (номер заказа у ТК, трек, статус) - см. лимит 500 символов в saveShippingMethodsAnswer().
      * @param mixed $answerData
      * @return mixed
      */
@@ -769,7 +769,7 @@ class Unloading
      */
     public static function normalizePlaceDimensions($value)
     {
-        $parts = preg_split('/\s*[*xхXХ×]\s*/u', trim((string)$value));
+        $parts = preg_split('/\s*[*xхXХ\x{00D7}]\s*/u', trim((string)$value));
         if (!is_array($parts) || count($parts) !== 3) {
             return null;
         }
@@ -785,7 +785,7 @@ class Unloading
 
     public static function isExportConfirmed($data)
     {
-        // Ошибки могут прийти и в data.errors (например, у DPD) — такой ответ не подтверждение.
+        // Ошибки могут прийти и в data.errors (например, у DPD) - такой ответ не подтверждение.
         return is_array($data) && empty($data['state']['errors']) && empty($data['errors'])
             && (!empty($data['state']['status']['code']) || !empty($data['state']['number']));
     }
@@ -802,7 +802,7 @@ class Unloading
         $this->saveShippingMethodsAnswer($orderId, $data);
     }
 
-    /** Опрашивает статус заказа у ТК (action=get) с повторами — номер/трек у части служб
+    /** Опрашивает статус заказа у ТК (action=get) с повторами - номер/трек у части служб
      * появляются не сразу при создании.
      * @param string $service
      * @param string|int $orderId идентификатор заказа в системе ТК (не ID заказа сайта)
@@ -871,9 +871,9 @@ class Unloading
             $cost = $customCost;
         }
         unset($data['delivery']['delivery-custom-cost'], $data['delivery']['take_payment']);
-        // delivery.take_payment — флаг API "оплата с получателя за доставку" (без него, например,
+        // delivery.take_payment - флаг API "оплата с получателя за доставку" (без него, например,
         // 5Post регистрирует предоплаченный заказ с нулевой суммой). Формат как в WP 3.2.15:
-        // 5Post/Яндекс/DPD — строка "1" только при включённом флаге, остальные — bool всегда.
+        // 5Post/Яндекс/DPD - строка "1" только при включённом флаге, остальные - bool всегда.
         if (Config::isCarrierFeatureEnabled('take_payment', $deliveryId)) {
             if (in_array($deliveryId, array('fivepost', 'yandex', 'dpd'), true)) {
                 if ($takePayment) {
@@ -890,7 +890,7 @@ class Unloading
             $data['pick_up'] = '1';
         }
 
-        // Деловые линии: имя/телефон отправителя на форме — это контактное лицо
+        // Деловые линии: имя/телефон отправителя на форме - это контактное лицо
         // контрагента (sender[counteragent]), отдельных полей sender-name/phone там нет.
         if ($deliveryId === 'delline') {
             $data['sender-name'] = $data['sender']['counteragent']['contact'] ?? $data['sender-name'] ?? Option::get(Config::MODULE_ID, 'sender-name');
@@ -903,7 +903,7 @@ class Unloading
             'action' => 'create', //Значение: create
             'cms' => 'bitrix',
             'service' => $deliveryId,
-            // Тестовый режим — см. Config::API_FAKE_MODE (портировано из МойСклад,
+            // Тестовый режим - см. Config::API_FAKE_MODE (портировано из МойСклад,
             // AppConfig->appFake): API сам подменяет ответ, не обращаясь к реальной ТК.
             'fake' => Config::API_FAKE_MODE,
             'order' => array(
@@ -975,19 +975,19 @@ class Unloading
             // Если в настройках ТК включена «нулевая объявленная стоимость по умолчанию»,
             // передаём declared_price = 0 по каждому месту (иначе объявленная стоимость ТК
             // берёт из price места, что не всегда нужно для деклараций малой ценности).
-            // Яндекс.Доставка не допускает нулевую объявленную стоимость (WP 3.2.15) — даже
+            // Яндекс.Доставка не допускает нулевую объявленную стоимость (WP 3.2.15) - даже
             // если настройка сохранена раньше.
             $priceNull = $deliveryId !== 'yandex'
                 && Config::isCarrierFeatureEnabled('type_price_null', $deliveryId)
                 && Option::get(Config::MODULE_ID, 'type-price-null-' . $deliveryId) == 'Y';
-            // Ставка НДС по месту по умолчанию — та же настройка ТК, что и для delivery.vat_rate.
+            // Ставка НДС по месту по умолчанию - та же настройка ТК, что и для delivery.vat_rate.
             $defaultPlaceVatRate = Option::get(Config::MODULE_ID, 'cost-custom-delivery-' . $deliveryId, -1);
 
             foreach ($data['products'] as $item) {
                 if (!is_array($item))
                     continue;
 
-                // Строка, добавленная кнопкой "Добавить место", приходит без ID товара — её
+                // Строка, добавленная кнопкой "Добавить место", приходит без ID товара - её
                 // не пропускаем (раньше такое место молча выпадало из запроса), а подставляем
                 // заглушку, как в МС/WP: пустой article роняет запрос на стороне ТК.
                 $article = trim((string)($item['product_id'] ?? ''));
@@ -1049,7 +1049,7 @@ class Unloading
                 }
             } elseif (in_array($senderType, ['1', '2'], true)) {
                 // Юрлицо/ИП: из identity остаётся только тип, документ и ФИО физлица не
-                // передаются, имя отправителя — контактное лицо (WP 3.2.10).
+                // передаются, имя отправителя - контактное лицо (WP 3.2.10).
                 $identity = array_intersect_key($identity, ['type' => true]);
                 $defaultFields['sender']['name'] = (string)($data['sender-name'] ?? '');
                 unset($defaultFields['sender']['last_name'], $defaultFields['sender']['patronymic']);
@@ -1103,7 +1103,7 @@ class Unloading
         if (isset($data['fulfillment']))
             $defaultFields['delivery']['variant'] = $data['delivery_id'];
 
-        // Доп. услуги (упаковка, тепловой режим, опасный груз и т.п.) — чекбоксы/количества
+        // Доп. услуги (упаковка, тепловой режим, опасный груз и т.п.) - чекбоксы/количества
         // с формы выгрузки заказа (вкладка "Дополнительные услуги"), поля complement[код].
         if (isset($data['complement']) && is_array($data['complement'])) {
             $defaultFields['complement'] = $data['complement'];
@@ -1128,11 +1128,11 @@ class Unloading
 
         // Точка доработки: обработчик события в проекте получает уже полностью собранный
         // запрос на выгрузку (places/receiver/sender/delivery и т.д.) и может поправить его
-        // перед фактической отправкой ТК — например, если штатных настроек ТК не хватает.
+        // перед фактической отправкой ТК - например, если штатных настроек ТК не хватает.
         // См. Config::EVENT_BEFORE_EXPORT.
         $originalFields = $defaultFields;
 
-        // 'order' — загруженный объект заказа сайта (не заказа ТК), чтобы обработчик мог
+        // 'order' - загруженный объект заказа сайта (не заказа ТК), чтобы обработчик мог
         // читать свойства/состав заказа, а не только плоские данные формы выгрузки ($data).
         $order = !empty($data['order_id']) ? Sale\Order::load($data['order_id']) : null;
 
@@ -1151,7 +1151,7 @@ class Unloading
         }
 
         if ($defaultFields !== $originalFields) {
-            // 'key' — токен доступа к API, в журнал событий не пишем
+            // 'key' - токен доступа к API, в журнал событий не пишем
             $sanitizedBefore = $originalFields;
             $sanitizedAfter = $defaultFields;
             unset($sanitizedBefore['key'], $sanitizedAfter['key']);
@@ -1170,9 +1170,9 @@ class Unloading
     }
 
     /**
-     * Деловые линии (портировано из WP 3.2.08): отправитель — контрагент с контактным лицом,
-     * заказчик перевозки — из настроек; получатель-физлицо передаёт документ, юрлицо/ИП — ИНН
-     * (юрлицо — ещё и ОПФ в receiver.identity.type).
+     * Деловые линии (портировано из WP 3.2.08): отправитель - контрагент с контактным лицом,
+     * заказчик перевозки - из настроек; получатель-физлицо передаёт документ, юрлицо/ИП - ИНН
+     * (юрлицо - ещё и ОПФ в receiver.identity.type).
      * @param array $fields
      * @param array $data
      * @return array
@@ -1251,7 +1251,7 @@ class Unloading
 
     /**
      * Байкал Сервис (портировано из WP 3.2.07): интервал забора фиксирован 09:00–18:00,
-     * характер груза — из настроек, реквизиты получателя — только для выбранного типа.
+     * характер груза - из настроек, реквизиты получателя - только для выбранного типа.
      * @param array $fields
      * @param array $data
      * @return array
@@ -1425,7 +1425,7 @@ class Unloading
 
     /** Сбрасывает результат выгрузки заказа: очищает свойство ESHOPLOGISTIC_SHIPPING_METHODS
      * (order_id/трек/номер/pending_confirmation у ТК), чтобы заказ можно было выгрузить заново.
-     * Статус заказа в Bitrix и позиции корзины не трогаются — модуль их не создаёт.
+     * Статус заказа в Bitrix и позиции корзины не трогаются - модуль их не создаёт.
      * @param int $orderId
      * @return array{type:string,message:string}
      */
@@ -1471,10 +1471,10 @@ class Unloading
         return ['type' => 'success', 'message' => Loc::GetMessage("ESHOP_LOGISTIC_UNLOADING_CLEAR_OK")];
     }
 
-    /** Поддерживает ли служба доставки этого заказа удаление заказа через API у ТК —
+    /** Поддерживает ли служба доставки этого заказа удаление заказа через API у ТК -
      * портировано из МойСклад (MainMenu.php: clientState->services[code]->order->delete,
      * получено из того же client/state, что и Site::getAuthStatus()). Не все ТК это умеют
-     * (например kit, halva, pochtalion на момент проверки — delete: false).
+     * (например kit, halva, pochtalion на момент проверки - delete: false).
      * @param int $orderId
      * @return bool
      */
@@ -1483,7 +1483,7 @@ class Unloading
         return $this->carrierOrderCapability($orderId, 'delete');
     }
 
-    /** Поддерживает ли служба доставки этого заказа получение печатных форм через API —
+    /** Поддерживает ли служба доставки этого заказа получение печатных форм через API -
      * портировано из МойСклад (MainMenu.php: clientState->services[code]->order->print).
      * @param int $orderId
      * @return bool
@@ -1522,7 +1522,7 @@ class Unloading
     /** Удаляет заказ на стороне ТК через API (action=delete, портировано из МойСклад:
      * UnloadingOrder::infoOrder('delete') + Ajax::eslUnloadingStatusesInfo), и только при
      * успехе сбрасывает локальные данные выгрузки (см. clearUnloading). Раньше "удаление"
-     * в этом модуле было только локальной очисткой полей — заказ у ТК оставался активным,
+     * в этом модуле было только локальной очисткой полей - заказ у ТК оставался активным,
      * и его приходилось отменять там вручную.
      * @param int $orderId
      * @return array{type:string,message:string}
@@ -1561,7 +1561,7 @@ class Unloading
         }
 
         // Та же нормализация формы ошибки, что и в params_delivery_init(): API отдаёт часть
-        // ошибок как 'errors' в корне ответа, часть — вложенными в 'data.errors'.
+        // ошибок как 'errors' в корне ответа, часть - вложенными в 'data.errors'.
         if (!empty($result['data']['errors']) && !isset($result['errors'])) {
             $result['errors'] = $result['data']['errors'];
         }
@@ -1585,11 +1585,11 @@ class Unloading
     }
 
     /** Получает у ТК ссылку на печатную форму (action=print, портировано из МойСклад:
-     * UnloadingPrint::initType()). Набор доступных $mode/$type — Config::PRINT_FORM_BUTTONS.
+     * UnloadingPrint::initType()). Набор доступных $mode/$type - Config::PRINT_FORM_BUTTONS.
      * @param int $orderId
-     * @param string $mode код формы (barcodes/order/label/act и т.п. — зависит от ТК)
+     * @param string $mode код формы (barcodes/order/label/act и т.п. - зависит от ТК)
      * @param string $paper формат бумаги (см. Config::PRINT_FORM_PAPER_TYPES), необязательно
-     * @param string $type подвид формы (напр. у Яндекса 'one'/'many' — этикеток на страницу)
+     * @param string $type подвид формы (напр. у Яндекса 'one'/'many' - этикеток на страницу)
      * @return array{type:string,message?:string,url?:string}
      */
     public function getPrintForm($orderId, $mode, $paper = '', $type = '')
@@ -1650,7 +1650,7 @@ class Unloading
             return ['type' => 'error', 'message' => Loc::GetMessage("ESHOP_LOGISTIC_UNLOADING_PRINT_EMPTY")];
         }
 
-        // Ссылка уходит в href админки — пропускаем только абсолютный http(s)-URL, чтобы
+        // Ссылка уходит в href админки - пропускаем только абсолютный http(s)-URL, чтобы
         // javascript:/data:/vbscript: или //host из ответа API не исполнился по клику.
         if (!self::isSafePrintUrl($url)) {
             Logger::log(
@@ -1665,7 +1665,7 @@ class Unloading
         return ['type' => 'success', 'url' => $url];
     }
 
-    /** mode/type — пара из набора кнопок ТК, формат бумаги — из списка форматов ТК (или пустой)
+    /** mode/type - пара из набора кнопок ТК, формат бумаги - из списка форматов ТК (или пустой)
      * @param string $deliveryId
      * @param string $mode
      * @param string $paper
@@ -1705,7 +1705,7 @@ class Unloading
         return in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true);
     }
 
-    /** Публичная обёртка над resolveDeliveryId() — нужна view-слою (print.php), чтобы
+    /** Публичная обёртка над resolveDeliveryId() - нужна view-слою (print.php), чтобы
      * заранее подобрать набор кнопок печатных форм для службы доставки этого заказа.
      * @param int $orderId
      * @return string|null
@@ -1730,7 +1730,7 @@ class Unloading
         return $shippingHelper->getSlugMethod($orderData['DELIVERY_ID']);
     }
 
-    /** Читает сохранённый ответ ТК (см. saveShippingMethodsAnswer) — order_id/трек-код/статус
+    /** Читает сохранённый ответ ТК (см. saveShippingMethodsAnswer) - order_id/трек-код/статус
      * у ТК из свойства заказа ESHOPLOGISTIC_SHIPPING_METHODS.
      * @param int $orderId
      * @return array|null

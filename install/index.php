@@ -85,7 +85,7 @@ Class eshoplogistic_delivery extends CModule
 				// принудительно ограничивает свойства типа STRING 500 символами
 				// (Bitrix\Sale\EntityProperty::checkValue), а ответ ТК столько не влезает.
 				// Но ORM (Sale\Internals\OrderPropsTable::validateValue) всё равно режет значение
-				// до 500 символов — поэтому ответ ТК хранится в сжатом виде, см. Unloading::compactAnswer().
+				// до 500 символов - поэтому ответ ТК хранится в сжатом виде, см. Unloading::compactAnswer().
 				'SETTINGS' => array('MAXLENGTH' => 20000),
 			),
 			array(
@@ -149,7 +149,7 @@ Class eshoplogistic_delivery extends CModule
 			if(!array_key_exists($person,$existedProps)) {
 				if(!CSaleOrderProps::Add($arFields)) $return = false;
 			} elseif (isset($arProp['SETTINGS'])) {
-				// Свойство уже создано на этом сайте раньше (без явного MAXLENGTH) —
+				// Свойство уже создано на этом сайте раньше (без явного MAXLENGTH) -
 				// донастраиваем лимит длины и на уже установленных копиях модуля.
 				if(!CSaleOrderProps::Update($existedProps[$person], array('SETTINGS' => $arProp['SETTINGS']))) $return = false;
 			}
@@ -365,7 +365,7 @@ Class eshoplogistic_delivery extends CModule
 		CopyDirFiles($_SERVER['DOCUMENT_ROOT']."/bitrix/modules/".$this->MODULE_ID."/install/view/",$_SERVER['DOCUMENT_ROOT'].'/bitrix/admin/', true, true);
 
 		// remove stale unnamespaced copy of the component left over from older module versions
-		// (had no CSRF/auth checks) — must run AFTER CopyDirFiles above, which re-copies the
+		// (had no CSRF/auth checks) - must run AFTER CopyDirFiles above, which re-copies the
 		// whole install/components/ tree and would otherwise restore it right back
 		DeleteDirFilesEx("/bitrix/components/button");
 
@@ -406,7 +406,7 @@ Class eshoplogistic_delivery extends CModule
 
         }else{
 
-            $APPLICATION->ThrowException(Loc::getMessage("LOG_ELEMUPD_INSTALL_ERROR_VERSION"));
+            $APPLICATION->ThrowException(Loc::getMessage("ESHOP_LOGISTIC_INSTALL_ERROR_VERSION"));
         }
 	}
 

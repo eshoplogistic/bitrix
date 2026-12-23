@@ -1,4 +1,4 @@
-// Условная видимость полей на форме выгрузки заказа — портировано из МойСклад
+// Условная видимость полей на форме выгрузки заказа - портировано из МойСклад
 // (assets/js/script.js: displayForm/displayFormInitVisible). Контроллер (select/
 // чекбокс) хранит значение, при совпадении с которым перечисленные поля показываются,
 // иначе скрываются. Поля адресуются по name (как в остальном модуле).
@@ -6,52 +6,52 @@
 // ExportDataBuilder::VISIBILITY_RULES / applyVisibility() (lib/helpers/exportdatabuilder.php),
 // правьте оба места. Проверка полей (eslUnlCheckField) повторена в Helpers\ExportValidator.
 var ESL_UNLOADING_VISIBILITY_RULES = [
-    // "Курьер" (door) — доставка по адресу, код/адрес ПВЗ не нужны;
-    // "Пункт выдачи" (terminal) — нужен код и адрес терминала/ПВЗ.
+    // "Курьер" (door) - доставка по адресу, код/адрес ПВЗ не нужны;
+    // "Пункт выдачи" (terminal) - нужен код и адрес терминала/ПВЗ.
     { controller: 'delivery_type', values: ['terminal'], targets: ['terminal-code', 'terminal-address'] },
     // Улица/дом/квартира получателя имеют смысл только при доставке курьером до двери.
     // "delivery[location_to][comment]" рендерится только для Байкал Сервиса (см.
-    // exportfileds.php) — на других ТК этого поля в форме просто нет, скрывать нечего.
+    // exportfileds.php) - на других ТК этого поля в форме просто нет, скрывать нечего.
     { controller: 'delivery_type', values: ['door'], targets: ['receiver-street', 'receiver-house', 'receiver-room', 'delivery[location_to][comment]', 'receiver-district'] },
     // Габариты/вес итогового места имеют смысл только если места объединяются в одно.
     { controller: 'order[combine_places][apply]', values: ['1'], targets: ['order[combine_places][dimensions]', 'order[combine_places][weight]'] },
-    // "Сами привезём на терминал" (0) — нужен код терминала отгрузки (см. unloading.php:
+    // "Сами привезём на терминал" (0) - нужен код терминала отгрузки (см. unloading.php:
     // pick_up==0 -> delivery.location_from.terminal, обязательно по контракту API);
-    // "Груз заберёт ТК" (1) — нужен адрес отправителя (pick_up==1 -> ...location_from.address).
+    // "Груз заберёт ТК" (1) - нужен адрес отправителя (pick_up==1 -> ...location_from.address).
     { controller: 'pick_up', values: ['0'], targets: ['sender-terminal'] },
     { controller: 'pick_up', values: ['1'], targets: ['sender-region', 'sender-city', 'sender-street', 'sender-house', 'sender-room'] },
-    // ПЭК: отправитель-физлицо (3) — документ и собственные ФИО, юрлицо/ИП (1/2) —
-    // наименование и ИНН организации (WP 3.2.10). disable — скрытое поле не отправляется.
+    // ПЭК: отправитель-физлицо (3) - документ и собственные ФИО, юрлицо/ИП (1/2) -
+    // наименование и ИНН организации (WP 3.2.10). disable - скрытое поле не отправляется.
     { controller: 'sender[identity][type]', values: ['3'], targets: ['sender[identity][document_type]', 'sender[identity][series]', 'sender[identity][number]', 'sender[identity][date]', 'sender[name]', 'sender[last_name]', 'sender[patronymic]'], carrier: 'pecom', disable: true },
     { controller: 'sender[identity][type]', values: ['1', '2'], targets: ['sender[requisites][name]', 'sender[requisites][inn]'], carrier: 'pecom', disable: true },
-    // ПЭК: получатель-физлицо (3) — фамилия и выдача по СМС (документ — только без
-    // выдачи по СМС, см. eslUnloadingApplyPecomDocuments), юрлицо/ИП (1/2) — наименование
+    // ПЭК: получатель-физлицо (3) - фамилия и выдача по СМС (документ - только без
+    // выдачи по СМС, см. eslUnloadingApplyPecomDocuments), юрлицо/ИП (1/2) - наименование
     // компании и ИНН (как в WP 3.2.06). Поле "receiver[identity][type]" под тем же именем
-    // есть и у Байкал Сервиса, но с другим словарём значений — поэтому правила привязаны
-    // к carrier. disable — скрытое поле не отправляется с формой.
+    // есть и у Байкал Сервиса, но с другим словарём значений - поэтому правила привязаны
+    // к carrier. disable - скрытое поле не отправляется с формой.
     { controller: 'receiver[identity][type]', values: ['3'], targets: ['receiver[last_name]', 'delivery[simplified_issuance]'], carrier: 'pecom', disable: true },
     { controller: 'receiver[identity][type]', values: ['1', '2'], targets: ['receiver[company]', 'receiver[requisites][inn]'], carrier: 'pecom', disable: true },
-    // Байкал Сервис, получатель — см. eslUnloadingApplyBaikalReceiver(): коды ОПФ приходят
+    // Байкал Сервис, получатель - см. eslUnloadingApplyBaikalReceiver(): коды ОПФ приходят
     // из справочника API, поэтому фиксированный список values здесь не подходит.
-    // disable — скрытые поля не уходят в запрос (как в МС и WP 3.2.15: физлицу не нужны
-    // ОПФ/наименование/реквизиты, юрлицу — серия и номер документа).
+    // disable - скрытые поля не уходят в запрос (как в МС и WP 3.2.15: физлицу не нужны
+    // ОПФ/наименование/реквизиты, юрлицу - серия и номер документа).
     { controller: 'sender[legal]', values: ['1'], targets: ['sender[company]', 'sender[identity][type]', 'sender[requisites][inn]', 'sender[requisites][kpp]'], carrier: 'baikal', disable: true },
     { controller: 'sender[legal]', values: ['2'], targets: ['sender[identity][series]', 'sender[identity][number]'], carrier: 'baikal', disable: true },
     // "Взять за доставку" (сумма к получению) имеет смысл только если включена
-    // "Взять оплату с получателя за доставку" — оба поля рендерятся в группе "delivery"
+    // "Взять оплату с получателя за доставку" - оба поля рендерятся в группе "delivery"
     // с одинаковыми именами у всех ТК, использующих этот блок (см. exportfileds.php).
-    // Деловые линии (WP 3.2.08): физлицо (1) — документ получателя, ИП/юрлицо (2/3) — ИНН,
-    // юрлицо — ещё и ОПФ получателя.
+    // Деловые линии (WP 3.2.08): физлицо (1) - документ получателя, ИП/юрлицо (2/3) - ИНН,
+    // юрлицо - ещё и ОПФ получателя.
     { controller: 'receiver[legal]', values: ['1'], targets: ['receiver[identity][document_type]', 'receiver[identity][passport_series]', 'receiver[identity][passport_number]'], carrier: 'delline', disable: true },
     { controller: 'receiver[legal]', values: ['2', '3'], targets: ['receiver[requisites][inn]'], carrier: 'delline', disable: true },
     { controller: 'receiver[legal]', values: ['3'], targets: ['receiver[identity][type]'], carrier: 'delline', disable: true },
     { controller: 'payment_type', values: ['already_paid'], targets: ['delivery[take_payment]'] }
 ];
 
-// Значение скрытого поля "delivery_id" (см. lib/view/unloading/form.php) — код текущей
+// Значение скрытого поля "delivery_id" (см. lib/view/unloading/form.php) - код текущей
 // ТК формы. Правило с rule.carrier применяется только на форме этой ТК: несколько служб
 // используют одинаковые имена полей ("receiver[identity][type]" и у ПЭК, и у Байкал
-// Сервиса) с разными словарями значений — без этой проверки правило одной ТК может
+// Сервиса) с разными словарями значений - без этой проверки правило одной ТК может
 // перезаписать видимость одноимённого, но не связанного с ним поля другой.
 function eslUnloadingCurrentCarrier() {
     var el = document.getElementsByName('delivery_id')[0];
@@ -69,7 +69,7 @@ function eslUnloadingToggleField(name, visible, disable) {
     var target = document.getElementsByName(name)[0];
     // "Габариты"/"Вес итогового места" рендерятся вне table.edit-table (см.
     // .esl-combine-places в lib/view/unloading/form.php), поэтому ищем ближайший
-    // подходящий контейнер — <tr> для обычных полей формы или .esl-combine-places__field.
+    // подходящий контейнер - <tr> для обычных полей формы или .esl-combine-places__field.
     var row = target && target.closest('tr, .esl-combine-places__field');
     if (row) {
         row.style.display = visible ? '' : 'none';
@@ -91,7 +91,7 @@ function eslUnloadingApplyPecomDocuments() {
     });
 }
 
-// Байкал Сервис: физлицо (код 1) указывает паспорт, организация/ИП — ИНН, КПП — все,
+// Байкал Сервис: физлицо (код 1) указывает паспорт, организация/ИП - ИНН, КПП - все,
 // кроме ИП (9); пока тип не выбран, реквизиты не показываются (WP 3.2.15, МС).
 function eslUnloadingApplyBaikalReceiver() {
     var type = document.getElementsByName('receiver[identity][type]')[0];
@@ -135,10 +135,10 @@ function eslUnloadingApplyVisibilityRules() {
     eslUnloadingSyncCards();
 }
 
-// Карточки формы выгрузки — тот же вид, что у страницы настроек модуля (settings.js:
+// Карточки формы выгрузки - тот же вид, что у страницы настроек модуля (settings.js:
 // buildSettingsCards). В разметке (lib/view/unloading/form.php) карточку открывает строка
 // tr.esl-card-heading; она и все строки до следующего заголовка переносятся в карточку.
-// Переносятся сами <tr> с исходными полями — имена, значения и обработчики сохраняются,
+// Переносятся сами <tr> с исходными полями - имена, значения и обработчики сохраняются,
 // а правила видимости выше по-прежнему скрывают строку через closest('tr').
 function eslUnloadingBuildCards(form) {
     form.querySelectorAll('table.edit-table').forEach(function (table) {
@@ -169,8 +169,8 @@ function eslUnloadingBuildCards(form) {
     eslUnloadingSyncCards();
 }
 
-// Строка "подпись | поле" -> подпись над полем (как на странице настроек), чекбокс —
-// строка-переключатель, textarea и строки в одну ячейку — на всю ширину карточки.
+// Строка "подпись | поле" -> подпись над полем (как на странице настроек), чекбокс -
+// строка-переключатель, textarea и строки в одну ячейку - на всю ширину карточки.
 function eslUnloadingPrepareRow(row) {
     if (row.hidden) {
         return;
@@ -229,7 +229,7 @@ function eslUnloadingWireVisibilityRules() {
     eslUnloadingApplyVisibilityRules();
 }
 
-// Таблица мест (вкладка "Места") — портировано из wp-content/plugins/eshoplogisticru
+// Таблица мест (вкладка "Места") - портировано из wp-content/plugins/eshoplogisticru
 // (assets/js/settings_unloading.js: eslAddPlaceRow/eslDeletePlaceRow/eslPlacesRenumber).
 // После удаления строки остальные строки переиндексируются, иначе имена полей
 // products[N][...] у следующей добавленной строки могли совпасть с уже существующей
@@ -241,7 +241,7 @@ function eslPlacesRenumber(table) {
 
     // Только строки собственного tbody: селектор 'tbody tr' в table.querySelectorAll
     // сопоставляется со всем документом, и строка заголовка из <thead> тоже подходит под него
-    // (её предок — tbody внешней table.adm-detail-content-table), из-за чего нумерация
+    // (её предок - tbody внешней table.adm-detail-content-table), из-за чего нумерация
     // мест после добавления строки съезжала на +1.
     let tbody = table.tBodies[0];
     if (!tbody) {
@@ -260,7 +260,7 @@ function eslPlacesRenumber(table) {
     });
 }
 
-// Колонки новой строки и их значения по умолчанию — держим в соответствии с
+// Колонки новой строки и их значения по умолчанию - держим в соответствии с
 // Table::get_columns()/get_columns() ключами (lib/helpers/table.php). Строка собирается
 // в JS через createElement, а не клонированием серверного <template>/скрытой table: на
 // инсталляциях с AJAX-подгрузкой вкладок браузер терял инертность такой вложенной
@@ -373,9 +373,9 @@ BX.ready(function() {
 // =============================================================================
 
 // Обязательны всегда, когда поле есть на форме и видно. Код ПВЗ виден только для
-// "Пункта самовывоза", улица/дом — только для "Курьера", код терминала отгрузки —
+// "Пункта самовывоза", улица/дом - только для "Курьера", код терминала отгрузки -
 // только при "Сами привезём на терминал" (см. ESL_UNLOADING_VISIBILITY_RULES).
-// "Адрес ПВЗ" в API не уходит (передаётся только код), квартира/офис — у частного дома
+// "Адрес ПВЗ" в API не уходит (передаётся только код), квартира/офис - у частного дома
 // их нет, поэтому оба поля не обязательны.
 var ESL_UNL_REQUIRED = [
     'terminal-code',
@@ -388,11 +388,11 @@ var ESL_UNL_REQUIRED = [
 ];
 
 // Адрес отправителя нужен API только при заборе груза ТК (pick_up == 1). У служб без
-// выбора способа отгрузки (5POST, Почта России) поле "pick_up" на форме нет — адрес
+// выбора способа отгрузки (5POST, Почта России) поле "pick_up" на форме нет - адрес
 // там не требуем, чтобы не заблокировать выгрузку, которая проходит сейчас.
 var ESL_UNL_REQUIRED_ON_PICKUP = ['sender-region', 'sender-city', 'sender-street', 'sender-house'];
 
-// Коды типа документа "паспорт гражданина РФ" (ПЭК/Деловые линии; '10' — старый код
+// Коды типа документа "паспорт гражданина РФ" (ПЭК/Деловые линии; '10' - старый код
 // из настроек ПЭК, ESHOP_LOGISTIC_HELPERS_EXPORT_PECOM_1).
 var ESL_UNL_RF_PASSPORT_TYPES = ['passport', '10'];
 
@@ -450,7 +450,7 @@ function eslUnlIsDimensions(value) {
     });
 }
 
-// Ошибка поля или null. name — имя поля формы, value — уже обрезанное значение.
+// Ошибка поля или null. name - имя поля формы, value - уже обрезанное значение.
 function eslUnlCheckField(form, el) {
     var name = el.name;
     var value = String(el.value || '').trim();
@@ -478,7 +478,7 @@ function eslUnlCheckField(form, el) {
     }
 
     // Пустое наименование места выше не ловится (value === '' уже вернул null для
-    // необязательных) — проверяется отдельно в eslUnloadingValidate.
+    // необязательных) - проверяется отдельно в eslUnloadingValidate.
 
     if (/(^|[-\[])phone\]?$/.test(name)) {
         var digits = eslUnlDigits(value);
@@ -506,7 +506,7 @@ function eslUnlCheckField(form, el) {
         return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value) ? null : eslUnlMsg('FIAS');
     }
 
-    // Паспорт РФ: серия — 4 цифры, номер — 6 (пробелы допускаются, как в настройках:
+    // Паспорт РФ: серия - 4 цифры, номер - 6 (пробелы допускаются, как в настройках:
     // "23 11", "126 177"). Для других документов формат не проверяем.
     var passport = name.match(/^(.+)\[(passport_series|series|passport_number|number)\]$/);
     if (passport) {
@@ -521,7 +521,7 @@ function eslUnlCheckField(form, el) {
     }
 
     // Дата передачи/забора груза не может быть в прошлом; даты выдачи документа и
-    // рождения — в будущем. Значение type=date всегда в формате ГГГГ-ММ-ДД.
+    // рождения - в будущем. Значение type=date всегда в формате ГГГГ-ММ-ДД.
     if (el.type === 'date') {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
             return eslUnlMsg('DATE');
@@ -599,7 +599,7 @@ function eslUnlClearError(el) {
 function eslUnlShowError(el, message) {
     el.classList.add('esl-unl-invalid');
     el.setAttribute('aria-invalid', 'true');
-    // В таблице мест подсказку под ячейкой не выводим (узкие колонки) — только рамка,
+    // В таблице мест подсказку под ячейкой не выводим (узкие колонки) - только рамка,
     // title и пункт в сводке над формой.
     if (el.closest('.esl-places-table')) {
         el.title = message;
@@ -627,7 +627,7 @@ function eslUnloadingValidate(form, silent) {
             return;
         }
         var message = eslUnlCheckField(form, el);
-        // Наименование места пустым быть не может — без него ТК не примет место.
+        // Наименование места пустым быть не может - без него ТК не примет место.
         if (!message && /^products\[\d+\]\[name\]$/.test(el.name) && String(el.value).trim() === '') {
             message = eslUnlMsg('REQUIRED');
         }
@@ -635,7 +635,7 @@ function eslUnloadingValidate(form, silent) {
             errors.push({el: el, message: message});
             // Подсветка "на лету": ошибку формата заполненного поля показываем сразу
             // (в том числе у значений, подставленных из заказа/настроек), а "заполните
-            // поле" — только после того, как менеджер побывал в поле или нажал
+            // поле" - только после того, как менеджер побывал в поле или нажал
             // "Выгрузить в ТК", чтобы не краснела вся форма при открытии.
             var state = form.eslValidation || {submitted: true, touched: {}};
             if (state.submitted || state.touched[el.name] || String(el.value).trim() !== '') {
@@ -678,8 +678,8 @@ function eslUnloadingValidate(form, silent) {
 }
 
 // Проверка в реальном времени: поле проверяется при уходе из него и при изменении,
-// а пока у поля висит ошибка — на каждом вводе, чтобы подсветка снималась сразу после
-// исправления. Перепроверяется вся форма — так зависимые поля (время "с"/"до", адрес при
+// а пока у поля висит ошибка - на каждом вводе, чтобы подсветка снималась сразу после
+// исправления. Перепроверяется вся форма - так зависимые поля (время "с"/"до", адрес при
 // смене способа отгрузки) обновляются вместе, а скрывшиеся поля теряют подсветку.
 // Обработчики правил видимости висят на самих полях и срабатывают раньше этого
 // (всплытие до формы), поэтому проверка видит уже актуальную видимость.
@@ -710,6 +710,20 @@ function eslUnloadingWireValidation(form) {
     });
 }
 
+/** Снять блокировку кнопки "Сохранить", которую ставит ядро (BX.adminPanel.showWait) при
+ * клике. Ядро блокирует кнопку отложенно (BX.defer - setTimeout 10 мс), поэтому при отмене
+ * отправки в обработчике submit (ошибка проверки полей) прямой вызов closeWait() срабатывает
+ * раньше блокировки и кнопка остаётся заблокированной. Снимаем позже блокировки ядра.
+ */
+function eslReleaseSaveButton() {
+    if (!window.BX || !BX.adminPanel || !BX.adminPanel.closeWait) {
+        return;
+    }
+    setTimeout(function() {
+        BX.adminPanel.closeWait();
+    }, 50);
+}
+
 function ajaxFormEsl(obForm, link) {
     BX.bind(obForm, 'submit', BX.proxy(function(e) {
         BX.PreventDefault(e);
@@ -719,9 +733,7 @@ function ajaxFormEsl(obForm, link) {
             obForm.eslValidation.submitted = true;
         }
         if (!eslUnloadingValidate(obForm)) {
-            if (BX.adminPanel && BX.adminPanel.closeWait) {
-                BX.adminPanel.closeWait();
-            }
+            eslReleaseSaveButton();
             return;
         }
 
@@ -734,12 +746,12 @@ function ajaxFormEsl(obForm, link) {
             } else {
                 const json = JSON.parse(xhr.responseText);
                 // Bitrix оборачивает ЛЮБОЙ return экшна в {status:"success", data:<результат>},
-                // если сам контроллер не вызвал addError() — а unloadingFormAction() для бизнес-
+                // если сам контроллер не вызвал addError() - а unloadingFormAction() для бизнес-
                 // ошибок (отказ API в выгрузке) просто возвращает ['success'=>false,'errors'=>...],
                 // не вызывая addError(). Поэтому json.status тут ВСЕГДА "success", даже когда
-                // выгрузка реально не удалась — проверять нужно вложенный json.data.success.
+                // выгрузка реально не удалась - проверять нужно вложенный json.data.success.
                 // json.status !== 'success' остаётся для framework-уровня (нет доступа, неверный
-                // csrf-токен и т.п. — там ошибки лежат в json.errors, а не в json.data).
+                // csrf-токен и т.п. - там ошибки лежат в json.errors, а не в json.data).
                 const payload = json.data || {};
                 const isSuccess = json.status === 'success' && payload.success === true;
 
@@ -747,13 +759,13 @@ function ajaxFormEsl(obForm, link) {
                     let errorList = getPropVal(json.status === 'success' ? payload.errors : json.errors);
 
                     // Общее текстовое описание сбоя запроса от API (например "Данные не
-                    // получены") — отдельно от errors (поле-специфичных ошибок), показываем
+                    // получены") - отдельно от errors (поле-специфичных ошибок), показываем
                     // заголовком блока, если оно есть и не дублирует уже показанный текст.
                     let title = (json.status === 'success' && payload.http_status_message && errorList.indexOf(payload.http_status_message) === -1)
                         ? payload.http_status_message
                         : '';
 
-                    // Один блок вместо стопки отдельных карточек на каждую ошибку — при
+                    // Один блок вместо стопки отдельных карточек на каждую ошибку - при
                     // нескольких поле-специфичных ошибках (например по всем незаполненным
                     // адресным полям) список читается компактнее, чем N одинаковых плашек.
                     let html = '<div class="esl-error-box">';
@@ -779,6 +791,7 @@ function ajaxFormEsl(obForm, link) {
 
         xhr.onerror = function() {
             alert(BX.message('ESHOP_LOGISTIC_UNLOADING_JS_REQUEST_FAILED'));
+            eslReleaseSaveButton();
         };
 
         xhr.send(new FormData(obForm));
@@ -817,8 +830,8 @@ function eslUnloadingFormInit(formId, actionUrl) {
     ajaxFormEsl(form, actionUrl);
 
     BX.ready(function () {
-        // "Сохранить" на этой форме отправляет заказ в ТК — подпись должна это говорить
-        // (.adm-btn-save — сама кнопка, а не одноимённый hidden save=Y публичного режима)
+        // "Сохранить" на этой форме отправляет заказ в ТК - подпись должна это говорить
+        // (.adm-btn-save - сама кнопка, а не одноимённый hidden save=Y публичного режима)
         var saveBtn = form.querySelector('input[name="save"].adm-btn-save');
         if (saveBtn) {
             saveBtn.value = BX.message('ESHOP_LOGISTIC_UNLOADING_SUBMIT_BTN');

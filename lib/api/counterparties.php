@@ -22,7 +22,7 @@ class Counterparties
 
     /**
      * @param string $data код службы доставки
-     * @param string $mode режим выборки API (например 'counterparties' — список заказчиков ДЛ)
+     * @param string $mode режим выборки API (например 'counterparties' - список заказчиков ДЛ)
      * @return mixed
      */
     public static function sendExport($data = '', $mode = '')
