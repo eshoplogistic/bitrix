@@ -31,6 +31,12 @@ if (IsModuleInstalled('eshoplogistic.delivery')) {
 	DeleteDirFilesEx('/bitrix/modules/eshoplogistic.delivery/install/components/button');
 	DeleteDirFilesEx('/bitrix/components/button');
 	@unlink($_SERVER['DOCUMENT_ROOT'].'/bitrix/modules/eshoplogistic.delivery/lib/options.php');
+	// Профили ГТД (КИТ для первой версии API, классы GtdDoor/GtdTerminal): не регистрируются
+	// с 3.0.17, удалены в 4.1.39. Службы, созданные на них раньше, ядро пропускает
+	// (Delivery\Services\Manager: нет класса - запись SALE_DELIVERY_CREATE_OBJECT_ERROR).
+	foreach (array('lib/profile/gtddoor.php', 'lib/profile/gtdterminal.php', 'lang/ru/lib/profile/gtddoor.php', 'lang/ru/lib/profile/gtdterminal.php') as $eslGtdFile) {
+		@unlink($_SERVER['DOCUMENT_ROOT'].'/bitrix/modules/eshoplogistic.delivery/'.$eslGtdFile);
+	}
 
 	// Строка "Выгрузка в ТК" в верхнем блоке заказа (Unloading::orderInfoBlockShow) -
 	// InstallEvents() на обновлениях не вызывается, регистрируем здесь (INSERT IGNORE,

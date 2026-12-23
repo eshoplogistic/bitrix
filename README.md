@@ -4,7 +4,7 @@
 
 ## Возможности
 
-- Расчёт стоимости и сроков доставки «до двери» и «до пункта выдачи» одновременно по нескольким ТК: СДЭК, DPD, Почта России, IML, Деловые Линии, ПЭК, Dostavista, PickPoint, 5Post, Яндекс.Доставка, СберЛогистика, Байкал Сервис, GTD, Vozovoz, Grastin, Halva, Kit, Logsis, Magnit, Energija, Zde и др. (см. `lib/profile/`).
+- Расчёт стоимости и сроков доставки «до двери» и «до пункта выдачи» одновременно по нескольким ТК: СДЭК, DPD, Почта России, IML, Деловые Линии, ПЭК, Dostavista, PickPoint, 5Post, Яндекс.Доставка, СберЛогистика, Байкал Сервис, Vozovoz, Grastin, Halva, Kit, Logsis, Magnit, Energija, Zde и др. (см. `lib/profile/`).
 - Виджет и кнопка выбора пункта выдачи заказа (ПВЗ) на карте - компоненты `eshoplogistic:widget_easy` и `eshoplogistic:button`.
 - Автоматическое определение города покупателя и сравнение соответствия городов (`lib/helpers/comparisoncities.php`, `lib/helpers/locationhandler.php`).
 - Хранение выбранного ПВЗ, полного адреса и данных ТК в свойствах заказа (`ESHOPLOGISTIC_PVZ`, `ESHOPLOGISTIC_FULL_ADDRESS`, `ESHOPLOGISTIC_SHIPPING_METHODS`, `ESHOPLOGISTIC_CHOSE_FRAME`).
