@@ -21,6 +21,20 @@ class Client
     private $log;
     private $partnerKey = Config::PARTNER_KEY;
 
+    /** Сколько запросов подряд (кроме заказов у ТК) не дождались ответа по таймауту,
+     * без единого ответа между ними. Живёт в пределах одного PHP-процесса (хит, обновление
+     * чекаута, запуск агента). См. request().
+     */
+    private static $timeoutStreak = 0;
+    /** null - в этом процессе ещё не проверяли; true - запасной curl после таймаута
+     * HttpClient получил ответ (на хостинге плохо работает именно HttpClient, curl нужен
+     * всегда); false - не получил (не отвечает сам API/ТК, повторять запрос бессмысленно).
+     */
+    private static $curlHelpsAfterTimeout = null;
+    private static $unavailableLogged = false;
+    /** После стольких таймаутов подряд API считается недоступным до конца процесса */
+    const UNAVAILABLE_AFTER_TIMEOUTS = 3;
+
     function __construct($apiObject)
     {
 
@@ -59,6 +73,23 @@ class Client
             $apiParams = $APPLICATION->ConvertCharsetArray($apiParams, SITE_CHARSET, 'utf-8');
         }
 
+        // Заказы у ТК (delivery/order: create/get/print/delete) - как раньше, без пропусков:
+        // здесь надёжность важнее скорости страницы. Ниже - только справочные запросы.
+        $isOrderRequest = self::isOrderEndpoint($this->url);
+
+        // Проверка - до записи запроса в журнал: пропущенный запрос в сеть не уходит.
+        // API не ответил несколько раз подряд - до конца процесса считаем его недоступным:
+        // при SHOW_NOT_CALCULATED_DELIVERIES чекаут считает все службы по очереди, и каждая
+        // ждала бы свой таймаут (24 службы - минуты белого экрана, а итог всё равно "не
+        // рассчитано"). Одна-две медленные ТК сюда не приводят: любой ответ обнуляет счётчик.
+        if (!$isOrderRequest && self::$timeoutStreak >= self::UNAVAILABLE_AFTER_TIMEOUTS) {
+            if (!self::$unavailableLogged) {
+                self::$unavailableLogged = true;
+                Logger::error('API_UNAVAILABLE', $this->url . '<br>' . Logger::msg('API_UNAVAILABLE', ['#COUNT#' => self::$timeoutStreak]));
+            }
+            return null;
+        }
+
         // Пишем сам запрос ОТДЕЛЬНОЙ записью ДО обращения к api.esplc.ru - то есть до
         // сетевого таймаута/обрыва/любой другой причины, по которой строка с ответом
         // может не записаться целиком или вообще потеряться (на проде наблюдали случаи,
@@ -72,14 +103,43 @@ class Client
         $timeout = self::isOrderCreate($this->url, $apiParams) ? 30 : 5;
         $this->httpClient->setStreamTimeout($timeout);
 
+        $startedAt = microtime(true);
         $querySuccess = $this->httpClient->query($httpMethod, $this->url, $apiParams);
         $httpResult = $this->httpClient->getResult();
+        // Тип сетевой ошибки HttpClient в разных версиях ядра сообщает по-разному, поэтому
+        // смотрим на время: упал, проработав почти весь таймаут, - ответа не дождались
+        // (не подключились или ТК не ответила). Быстрый сбой (отказ соединения, DNS, SSL) -
+        // не таймаут.
+        $httpClientTimedOut = !$querySuccess && (microtime(true) - $startedAt) >= $timeout - 0.5;
+        $timedOut = $httpClientTimedOut;
 
         if (!$querySuccess) {
             // Повторяем запрос только при настоящем сетевом сбое (query() вернул false).
             // Раньше проверялось !$httpResult, из-за чего валидный, но пустой/"0" ответ
             // сервера трактовался как ошибка и запрос (в т.ч. создание отправления у ТК) дублировался.
-            $httpResult = $this->alternativeCurlPost($this->url, $apiParams, $timeout);
+            // После таймаута справочного запроса повтор через curl ждал бы ещё столько же,
+            // поэтому его делаем, только если в этом процессе он после таймаута помогал
+            // (или ещё не проверяли - первый таймаут).
+            if ($isOrderRequest || !$httpClientTimedOut || self::$curlHelpsAfterTimeout !== false) {
+                $curlStartedAt = microtime(true);
+                $httpResult = $this->alternativeCurlPost($this->url, $apiParams, $timeout);
+                if ($httpResult === false && (microtime(true) - $curlStartedAt) >= $timeout - 0.5) {
+                    $timedOut = true;   // HttpClient упал быстро, а curl не дождался ответа
+                }
+                if (!$isOrderRequest && $httpClientTimedOut && self::$curlHelpsAfterTimeout === null) {
+                    self::$curlHelpsAfterTimeout = ($httpResult !== false && $httpResult !== '');
+                }
+            } else {
+                $httpResult = false;
+            }
+        }
+
+        if (!$isOrderRequest) {
+            if ($querySuccess || ($httpResult !== false && $httpResult !== '' && $httpResult !== null)) {
+                self::$timeoutStreak = 0;
+            } elseif ($timedOut) {
+                self::$timeoutStreak++;
+            }
         }
 
         if($this->log == 'Y')
@@ -91,6 +151,11 @@ class Client
         json_decode($httpResult);
         if (json_last_error() === JSON_ERROR_NONE)
             return \Bitrix\Main\Web\Json::decode($httpResult);
+    }
+
+    private static function isOrderEndpoint(string $url): bool
+    {
+        return substr($url, -strlen('/delivery/order')) === '/delivery/order';
     }
 
     private static function isOrderCreate(string $url, array $params): bool
