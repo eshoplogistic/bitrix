@@ -134,7 +134,7 @@ class Unloading
             $arReports[] = array(
                 "TEXT" => Loc::GetMessage("ESHOP_LOGISTIC_UNLOADING_CHECK_STATUS"),
                 "ACTION" => "(new BX.CAdminDialog({
-				'content_url': '/bitrix/admin/eshoplogistic_delivery_checkstatus.php?elementId=" . $elementId . "',
+				'content_url': '/bitrix/admin/eshoplogistic_delivery_checkstatus.php?elementId=" . $elementId . "&sessid=" . bitrix_sessid() . "',
 				'draggable': true,
 				'resizable': true,
 				'width' : 1200,

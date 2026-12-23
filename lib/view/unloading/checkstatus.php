@@ -39,7 +39,10 @@ foreach ($propertyCollection as $propertyItem) {
 $unloading = new Unloading();
 $status = $unloading->infoOrder($ID);
 // Заявка ждала подтверждения ТК (ПЭК) - подтверждение пришло, снимаем флаг и сохраняем номер/статус.
-if (is_array($status['data'] ?? null) && Unloading::isExportConfirmed($status['data']) && $unloading->getPendingConfirmation($ID)) {
+// Это изменение заказа: только для права W на sale и с sessid (ссылка диалога в
+// Unloading::OrderDetailAdminContextMenuShow его передаёт). С правом R диалог только показывает
+// статус, флаг снимет менеджер с правом W или агент UnloadingHandler.
+if ($SALE_RIGHT === 'W' && check_bitrix_sessid() && is_array($status['data'] ?? null) && Unloading::isExportConfirmed($status['data']) && $unloading->getPendingConfirmation($ID)) {
     $unloading->clearPendingConfirmation($ID);
     $unloading->saveStatusAnswer($ID, $status['data']);
 }
