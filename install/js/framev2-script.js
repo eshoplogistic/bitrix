@@ -53,6 +53,67 @@ function eslMessage(code) {
     return (window.BX && BX.message) ? BX.message(code) : ''
 }
 
+// Диагностика для разработчика сайта. Калькулятор работает внутри чужого шаблона
+// оформления заказа: если в шаблоне нет нужного поля или блока, раньше он просто молча
+// не запускался или через 30 с показывал «Ошибка при расчёте». Теперь в консоль
+// (console.warn, с префиксом «ESL:») пишется, чего именно не хватает и где это взять.
+// Каждое сообщение - один раз за загрузку страницы.
+let eslDiagShown = {}
+let eslDiagState = {onLoadApp: false, widgetRequests: 0, lastWidgetError: '', missing: []}
+
+function eslDiagText(code, replace) {
+    let text = eslMessage(code) || code
+    if (replace) {
+        Object.keys(replace).forEach(function (k) { text = text.split('#' + k + '#').join(String(replace[k])) })
+    }
+    return text
+}
+
+function eslDiag(id, code, replace, extra) {
+    if (eslDiagShown[id]) return
+    eslDiagShown[id] = true
+    try {
+        let text = 'ESL: ' + eslDiagText(code, replace)
+        if (extra !== undefined) console.warn(text, extra)
+        else console.warn(text)
+    } catch (_) {}
+}
+
+// Проверка check() не прошла: элементы могут появиться чуть позже (первый AJAX-ответ
+// чекаута), поэтому пишем только если через 5 с их так и нет.
+let eslDiagCheckTimer = null
+function eslDiagMissingLater(missing) {
+    eslDiagState.missing = missing
+    if (eslDiagCheckTimer) return
+    eslDiagCheckTimer = setTimeout(function () {
+        eslDiagCheckTimer = null
+        try {
+            eslDiagState.missing.forEach(function (m) { eslDiag('missing:' + m, 'ESHOP_LOGISTIC_DIAG_MISSING_' + m) })
+        } catch (_) {}
+    }, 5000)
+}
+function eslDiagMissingCancel() {
+    eslDiagState.missing = []
+    if (eslDiagCheckTimer) { clearTimeout(eslDiagCheckTimer); eslDiagCheckTimer = null }
+}
+
+// Виджет показал ошибку (блок .eshoplogistic-theme-error-state): текст - ответ API.
+// «Доступ запрещён» - API не принял ключ для домена страницы (виджет отправляет ключ вместе
+// с отметкой домена), «ключ ...» - такого ключа нет.
+function eslDiagWidgetError(text) {
+    text = String(text || '').trim()
+    eslDiagState.lastWidgetError = text
+    let host = ''
+    try { host = window.location.host } catch (_) {}
+    if (/Доступ запрещ/i.test(text)) {
+        eslDiag('key:403', 'ESHOP_LOGISTIC_DIAG_KEY_DOMAIN', {HOST: host || '-'})
+    } else if (/ключ/i.test(text)) {
+        eslDiag('key:422', 'ESHOP_LOGISTIC_DIAG_KEY_INVALID', {HOST: host || '-', MESSAGE: text})
+    } else {
+        eslDiag('widget:' + text, 'ESHOP_LOGISTIC_DIAG_WIDGET_ERROR', {MESSAGE: text || '-'})
+    }
+}
+
 // Виджет (api.esplc.ru) при неверном "Ключе widget" ничего не бросает как JS-ошибку и
 // не диспатчит ни одно из своих кастомных событий - просто вечно висит в состоянии
 // загрузки. #eslCalcErrorMsg - видимый плейсхолдер внутри самой карточки способа
@@ -91,6 +152,11 @@ function eslStartWidgetWatchdog() {
         if (buttonStuck || !servicesLoad) {
             if (btn) btn.classList.remove('loading-esl')
             eslShowWidgetError()
+            let reason = !document.getElementById('eShopLogisticWidgetCart') ? 'ESHOP_LOGISTIC_DIAG_TIMEOUT_NO_CONTAINER'
+                : !eslDiagState.onLoadApp ? 'ESHOP_LOGISTIC_DIAG_TIMEOUT_NO_APP'
+                : !eslDiagState.widgetRequests ? 'ESHOP_LOGISTIC_DIAG_TIMEOUT_NO_REQUESTS'
+                : 'ESHOP_LOGISTIC_DIAG_TIMEOUT_NO_SERVICES'
+            eslDiag('timeout', reason, {MESSAGE: eslDiagState.lastWidgetError || '-'})
         }
     }
 
@@ -155,6 +221,7 @@ function isNumeric(value) {
         },
         check: function () {
             let check = true
+            let missing = []
 
             const esldata = document.getElementById(this.items.esldata_field_id)
             const current_payment = document.querySelector('input[name=PAY_SYSTEM_ID]:checked')
@@ -165,9 +232,11 @@ function isNumeric(value) {
                 this.esldata_value = window.esldata_value
             } else {
                 check = false
+                missing.push('CITY')
             }
             if (!current_payment) {
                 check = false
+                missing.push('PAYMENT')
             } else {
                 this.current.payment_id = current_payment.value
             }
@@ -177,16 +246,27 @@ function isNumeric(value) {
                 || !document.getElementById(this.items.esldata_offers_id)
                 || !document.getElementById(this.items.esldata_payments_id)) {
                 check = false
+                missing.push('FRAME')
             }
             global_check = check
+            if (check) eslDiagMissingCancel()
+            else eslDiagMissingLater(missing)
 
             return check
         },
         prepare: function () {
 
-            const payments = JSON.parse(document.getElementById(this.items.esldata_payments_id).value)
+            const eslJson = function (id, value) {
+                try {
+                    return JSON.parse(value)
+                } catch (e) {
+                    eslDiag('json:' + id, 'ESHOP_LOGISTIC_DIAG_BAD_JSON', {ID: id}, value)
+                    throw e
+                }
+            }
+            const payments = eslJson(this.items.esldata_payments_id, document.getElementById(this.items.esldata_payments_id).value)
             const terminal = document.getElementById('terminalEsl')
-            const to = JSON.parse(this.esldata_value)
+            const to = eslJson(this.items.esldata_field_id, this.esldata_value)
             this.widget_offers = document.getElementById(this.items.esldata_offers_id).value
             this.widget_city.type = to.type
             this.widget_city.name = to.name
@@ -294,6 +374,11 @@ function isNumeric(value) {
             }
 
             let methodData = (esldata.key === 'postrf') ? deliveryMethods.terminal : deliveryMethods[esldata.mode]
+            if (!methodData || !methodData.price || !methodData.time) {
+                eslDiag('method:' + esldata.key + ':' + esldata.mode, 'ESHOP_LOGISTIC_DIAG_NO_METHOD',
+                    {SERVICE: esldata.key, MODE: esldata.mode}, response.service)
+                return
+            }
             esldata.price = methodData.price.value
             esldata.time = methodData.time.value
             esldata.unit = methodData.time.unit
@@ -334,6 +419,8 @@ function isNumeric(value) {
                     let field = document.querySelector('[name=ORDER_PROP_'+val+']');
                     if (field) {
                         field.value = response.address;
+                    } else {
+                        eslDiag('addr:' + val, 'ESHOP_LOGISTIC_DIAG_ADDRESS_FIELD', {ID: val})
                     }
                 })
             }
@@ -408,6 +495,9 @@ function isNumeric(value) {
             // LOCATION-поля обслуживает Bitrix - не привязываем change listener
             if (locationIds.indexOf(id) !== -1) return;
             var field = document.querySelector('[name="ORDER_PROP_' + id + '"]');
+            if (!field && id !== '') {
+                eslDiag('addr:' + id, 'ESHOP_LOGISTIC_DIAG_ADDRESS_FIELD', {ID: id})
+            }
             if (field && !field.dataset.eslChangeBound) {
                 field.dataset.eslChangeBound = '1';
                 eslOn(field, 'change', function() {
@@ -556,68 +646,51 @@ function isNumeric(value) {
 
         eslStartWidgetWatchdog()
 
-        // Виджет при инициализации сам обращается к нашему data-controller (widgetData) -
-        // считаем это тоже "новым запросом" и перезапускаем наблюдение за зависанием,
-        // иначе первый же bootstrap-запрос виджета отключил бы проверку навсегда, ещё до
-        // того как виджет успеет обратиться к api.esplc.ru с (возможно неверным) ключом.
-        function onWidgetRequest() {
-            servicesLoad = false
-            eslClearWidgetError()
-            eslStartWidgetWatchdog()
+        // Запросы виджета к модулю (widgetData) видим через PerformanceObserver: глобальные
+        // fetch и XMLHttpRequest страницы модуль не оборачивает (иначе модуль попадал в стек
+        // ошибок чужих запросов сайта - CORS, блокировщики и т.п.). Запись приходит по
+        // окончании запроса. Запрос, начатый после загрузки служб (смена города, товаров,
+        // оплаты), - новый расчёт: снова ждём службы и перезапускаем наблюдение за зависанием.
+        let eslServicesLoadedAt = -1
+        if (window.PerformanceObserver) {
+            try {
+                new PerformanceObserver(eslSafe(function (list) {
+                    list.getEntries().forEach(function (entry) {
+                        if (!entry.name || entry.name.indexOf('widgetData') === -1) return
+                        eslDiagState.widgetRequests++
+                        if (servicesLoad && entry.startTime <= eslServicesLoadedAt) return
+                        if (servicesLoad) {
+                            servicesLoad = false
+                            eslClearWidgetError()
+                        }
+                        eslStartWidgetWatchdog()
+                    })
+                })).observe({type: 'resource'})
+            } catch (e) {}
         }
 
-        // Патчим глобальные XMLHttpRequest/fetch всего сайта - наш код внутри обязан быть
-        // безопасным, иначе любая ошибка в нём сломает вообще все запросы страницы.
-        let onWidgetRequestSafe = eslSafe(function (url) {
-            if (typeof url === 'string' && url.indexOf('widgetData') !== -1) {
-                onWidgetRequest()
-            }
-        })
-
-        // Ключ виджета отклонён API: прокси модуля (widgetData) добавляет в ответ
-        // esl_widget_key_rejected и сам запоминает отказ - при следующем расчёте профили
-        // модуля недоступны. Один раз обновляем форму заказа, чтобы «Калькулятор доставки
-        // eShopLogistic» пропал сразу, а Битрикс выбрал другую доставку. Ответ только читаем
-        // (копию), запрос виджета не меняется.
+        // Виджет показал ошибку (например, API не принял ключ - «Доступ запрещён»). Прокси
+        // модуля (widgetData) сам проверяет ключ и запоминает отказ, тогда профили модуля
+        // при следующем расчёте недоступны. Один раз обновляем форму заказа, чтобы пункт
+        // «Калькулятор доставки eShopLogistic» сразу пропал, а Битрикс выбрал другую доставку
+        // (если ключ не помечен - пункт остаётся). Причину пишем в консоль.
         let eslKeyRejectHandled = false
-        let onWidgetResponseSafe = eslSafe(function (text) {
-            if (eslKeyRejectHandled || typeof text !== 'string' || text.indexOf('esl_widget_key_rejected') === -1) return
+        let eslWatchWidgetError = eslSafe(function () {
+            let box = root.querySelector('.eshoplogistic-theme-error-state')
+            if (!box || eslKeyRejectHandled) return
             eslKeyRejectHandled = true
+            let textEl = box.querySelector('.eshoplogistic-theme-error-state__text')
+            eslDiagWidgetError((textEl || box).textContent)
             if (widgetWatchdogTimer) clearTimeout(widgetWatchdogTimer)
             eslClearWidgetError()
             if (BX.Sale && BX.Sale.OrderAjaxComponent && typeof BX.Sale.OrderAjaxComponent.sendRequest === 'function') {
                 BX.Sale.OrderAjaxComponent.sendRequest()
             }
         })
-        let isWidgetUrl = function (url) {
-            let u = (url && typeof url === 'object' && typeof url.url === 'string') ? url.url : url
-            return typeof u === 'string' && u.indexOf('widgetData') !== -1
+        if (window.MutationObserver) {
+            new MutationObserver(eslWatchWidgetError).observe(root, {childList: true, subtree: true})
         }
-
-        let origOpen = XMLHttpRequest.prototype.open
-        XMLHttpRequest.prototype.open = function (method, url) {
-            onWidgetRequestSafe(url)
-            if (!eslKeyRejectHandled && isWidgetUrl(url)) {
-                this.addEventListener('load', eslSafe(function () { onWidgetResponseSafe(String(this.responseText || '')) }))
-            }
-            return origOpen.apply(this, arguments)
-        }
-
-        if (window.fetch) {
-            let origFetch = window.fetch
-            window.fetch = function (url) {
-                onWidgetRequestSafe(url)
-                let result = origFetch.apply(this, arguments)
-                if (!eslKeyRejectHandled && isWidgetUrl(url) && result && typeof result.then === 'function') {
-                    result.then(eslSafe(function (response) {
-                        if (response && typeof response.clone === 'function') {
-                            response.clone().text().then(onWidgetResponseSafe, function () {})
-                        }
-                    }), function () {})
-                }
-                return result
-            }
-        }
+        eslWatchWidgetError()
 
         window.addEventListener('error', eslSafe(function (e) {
             if (!e.filename || e.filename.indexOf('api.esplc.ru') === -1) return
@@ -625,6 +698,7 @@ function isNumeric(value) {
         }), true)
 
         eslOn(root, 'eShopLogisticWidgetCart:onLoadApp', (event) => {
+            eslDiagState.onLoadApp = true
             setTimeout(function () {
                 if(servicesLoad !== true){
                     esl.run('city')
@@ -663,6 +737,7 @@ function isNumeric(value) {
 
         eslOn(root, 'eShopLogisticWidgetCart:onAllServicesLoaded', (event) => {
             servicesLoad = true
+            eslServicesLoadedAt = (window.performance && performance.now) ? performance.now() : 0
             if (widgetWatchdogTimer) { clearTimeout(widgetWatchdogTimer); widgetWatchdogTimer = null }
 
             // Это событие наступает и когда с неверным ключом виджет фактически ничего не
@@ -751,37 +826,37 @@ function isNumeric(value) {
         })
 
         eslOn(root, 'eShopLogisticWidgetCart:onInvalidSettlementCode', () => {
-            console.error('ESL: invalid settlement code')
+            console.error('ESL: ' + eslDiagText('ESHOP_LOGISTIC_DIAG_INVALID_CITY_CODE'), {city: esl.widget_city, payment: esl.widget_payment, offers: esl.widget_offers})
             servicesLoad = true
             if (widgetWatchdogTimer) { clearTimeout(widgetWatchdogTimer); widgetWatchdogTimer = null }
         })
 
         eslOn(root, 'eShopLogisticWidgetCart:onInvalidName', () => {
-            console.error('ESL: invalid city name')
+            console.error('ESL: ' + eslDiagText('ESHOP_LOGISTIC_DIAG_INVALID_CITY_NAME'), {city: esl.widget_city, payment: esl.widget_payment, offers: esl.widget_offers})
             servicesLoad = true
             if (widgetWatchdogTimer) { clearTimeout(widgetWatchdogTimer); widgetWatchdogTimer = null }
         })
 
         eslOn(root, 'eShopLogisticWidgetCart:onInvalidServices', () => {
-            console.error('ESL: invalid services array')
+            console.error('ESL: ' + eslDiagText('ESHOP_LOGISTIC_DIAG_INVALID_SERVICES'), {city: esl.widget_city, payment: esl.widget_payment, offers: esl.widget_offers})
             servicesLoad = true
             if (widgetWatchdogTimer) { clearTimeout(widgetWatchdogTimer); widgetWatchdogTimer = null }
         })
 
         eslOn(root, 'eShopLogisticWidgetCart:onInvalidPayment', () => {
-            console.error('ESL: payment not passed')
+            console.error('ESL: ' + eslDiagText('ESHOP_LOGISTIC_DIAG_INVALID_PAYMENT'), {city: esl.widget_city, payment: esl.widget_payment, offers: esl.widget_offers})
             servicesLoad = true
             if (widgetWatchdogTimer) { clearTimeout(widgetWatchdogTimer); widgetWatchdogTimer = null }
         })
 
         eslOn(root, 'eShopLogisticWidgetCart:onInvalidOffers', () => {
-            console.error('ESL: offers not passed')
+            console.error('ESL: ' + eslDiagText('ESHOP_LOGISTIC_DIAG_INVALID_OFFERS'), {city: esl.widget_city, payment: esl.widget_payment, offers: esl.widget_offers})
             servicesLoad = true
             if (widgetWatchdogTimer) { clearTimeout(widgetWatchdogTimer); widgetWatchdogTimer = null }
         })
 
         eslOn(root, 'eShopLogisticWidgetCart:onNotAvailableServices', (event) => {
-            console.error('ESL: onNotAvailableServices event', event.detail)
+            console.error('ESL: ' + eslDiagText('ESHOP_LOGISTIC_DIAG_NOT_AVAILABLE'), event.detail, {city: esl.widget_city})
             servicesLoad = true
             if (widgetWatchdogTimer) { clearTimeout(widgetWatchdogTimer); widgetWatchdogTimer = null }
             eslShowWidgetError()
