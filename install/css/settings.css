@@ -1184,6 +1184,53 @@ input[name="status-form"] {
     opacity: 1;
 }
 
+/* Длинная подсказка из нескольких абзацев (описание автовыгрузки): шире и
+   открывается вниз - галка стоит первой в карточке, вверх её обрезает. */
+.esl-hint--wide .esl-hint__tip {
+    max-width: 460px;
+    bottom: auto;
+    top: 130%;
+}
+
+/* Подсказка со ссылкой: на неё можно навести курсор. Сама подсказка ловит мышь
+   (она внутри .esl-hint, поэтому :hover держится), щель между "?" и подсказкой
+   закрыта невидимым мостиком ::before, а скрытие отложено на 0,3 с - курсор успевает
+   дойти даже наискосок. С клавиатуры - :focus-within (Tab переходит на ссылку). */
+.esl-hint--interactive .esl-hint__tip {
+    pointer-events: auto;
+    cursor: auto;
+    transition: opacity 0.12s, visibility 0s linear 0.3s;
+}
+
+.esl-hint--interactive .esl-hint__tip::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -12px;
+    height: 12px;
+}
+
+.esl-hint--interactive:hover .esl-hint__tip,
+.esl-hint--interactive:focus-within .esl-hint__tip {
+    visibility: visible;
+    opacity: 1;
+    transition: opacity 0.12s, visibility 0s;
+}
+
+.esl-hint__tip a {
+    color: #8ab4ff;
+    text-decoration: underline;
+}
+
+/* Ссылка на журнал автовыгрузки - без рамки служебной заметки. */
+#edit .edit-table .adm-info-message:has(.esl-autoexport-journal),
+#unloading .edit-table .adm-info-message:has(.esl-autoexport-journal) {
+    padding: 2px 0;
+    border: none;
+    background: transparent;
+}
+
 /* =============================================
    Модальные окна настроек (BX.CAdminDialog):
    "Поиск терминала" (terminalsearch.php) и

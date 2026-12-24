@@ -76,7 +76,8 @@ class SberlogisticsTerminal extends \Bitrix\Sale\Delivery\Services\Base
 
     public function isCompatible(Sale\Shipment $shipment)
     {
-        return Helpers\StoreStock::isShipmentAvailable($shipment);
+        return Helpers\StoreStock::isShipmentAvailable($shipment)
+            && Helpers\WidgetKey::isShipmentAvailable($shipment);
     }
 
     protected function getConfigStructure()

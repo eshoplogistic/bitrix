@@ -290,6 +290,15 @@ function handleSortUpdate(event) {
     syncStatusForm(preferredItem);
 }
 
+// Подсказка "?" стоит внутри <label> поля: клик по ней (и по тексту подсказки со
+// ссылкой) переключал бы галку. Гасим действие label, ссылку в подсказке не трогаем.
+document.addEventListener('click', function (event) {
+    var target = event.target;
+    if (target && target.closest && target.closest('.esl-hint') && !target.closest('a')) {
+        event.preventDefault();
+    }
+}, true);
+
 BX.ready(function () {
     var managedContainers;
     var fixedSourceContainers;

@@ -366,6 +366,28 @@ class AjaxHandler extends Controller
             }
         }
 
+        // Ключ виджета отклонён API - запоминаем (профили модуля скрываются на чекауте, см.
+        // Helpers\WidgetKey) и говорим об этом скрипту модуля: framev2-script.js один раз
+        // обновит форму заказа, чтобы пункт пропал сразу, без перезагрузки страницы.
+        if ($method === 'widget/client' && is_array($out)) {
+            // Ключ - из запроса виджета, а если его там нет (виджет может передавать ключ иначе) -
+            // тот, что модуль сам выдал виджету на этой странице (rememberIssuedWidgetKey).
+            $requestKey = \Eshoplogistic\Delivery\Helpers\WidgetKey::normalize($request->getPost('key'));
+            $keySource = 'request';
+            if ($requestKey === '') {
+                $keySource = 'session';
+                $requestKey = \Eshoplogistic\Delivery\Helpers\WidgetKey::normalize(
+                    (string)Application::getInstance()->getSession()->get(self::WIDGET_KEY_SESSION)
+                );
+            }
+            if (\Eshoplogistic\Delivery\Helpers\WidgetKey::isRejectResponse($out)) {
+                \Eshoplogistic\Delivery\Helpers\WidgetKey::markRejected($requestKey, $keySource);
+                $out['esl_widget_key_rejected'] = true;
+            } elseif (\Eshoplogistic\Delivery\Helpers\WidgetKey::isAcceptResponse($out)) {
+                \Eshoplogistic\Delivery\Helpers\WidgetKey::markAccepted($requestKey);
+            }
+        }
+
         $json = Json::encode( $out );
         echo $json;
         exit();

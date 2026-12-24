@@ -574,9 +574,32 @@ function isNumeric(value) {
             }
         })
 
+        // Ключ виджета отклонён API: прокси модуля (widgetData) добавляет в ответ
+        // esl_widget_key_rejected и сам запоминает отказ - при следующем расчёте профили
+        // модуля недоступны. Один раз обновляем форму заказа, чтобы «Калькулятор доставки
+        // eShopLogistic» пропал сразу, а Битрикс выбрал другую доставку. Ответ только читаем
+        // (копию), запрос виджета не меняется.
+        let eslKeyRejectHandled = false
+        let onWidgetResponseSafe = eslSafe(function (text) {
+            if (eslKeyRejectHandled || typeof text !== 'string' || text.indexOf('esl_widget_key_rejected') === -1) return
+            eslKeyRejectHandled = true
+            if (widgetWatchdogTimer) clearTimeout(widgetWatchdogTimer)
+            eslClearWidgetError()
+            if (BX.Sale && BX.Sale.OrderAjaxComponent && typeof BX.Sale.OrderAjaxComponent.sendRequest === 'function') {
+                BX.Sale.OrderAjaxComponent.sendRequest()
+            }
+        })
+        let isWidgetUrl = function (url) {
+            let u = (url && typeof url === 'object' && typeof url.url === 'string') ? url.url : url
+            return typeof u === 'string' && u.indexOf('widgetData') !== -1
+        }
+
         let origOpen = XMLHttpRequest.prototype.open
         XMLHttpRequest.prototype.open = function (method, url) {
             onWidgetRequestSafe(url)
+            if (!eslKeyRejectHandled && isWidgetUrl(url)) {
+                this.addEventListener('load', eslSafe(function () { onWidgetResponseSafe(String(this.responseText || '')) }))
+            }
             return origOpen.apply(this, arguments)
         }
 
@@ -584,7 +607,15 @@ function isNumeric(value) {
             let origFetch = window.fetch
             window.fetch = function (url) {
                 onWidgetRequestSafe(url)
-                return origFetch.apply(this, arguments)
+                let result = origFetch.apply(this, arguments)
+                if (!eslKeyRejectHandled && isWidgetUrl(url) && result && typeof result.then === 'function') {
+                    result.then(eslSafe(function (response) {
+                        if (response && typeof response.clone === 'function') {
+                            response.clone().text().then(onWidgetResponseSafe, function () {})
+                        }
+                    }), function () {})
+                }
+                return result
             }
         }
 
@@ -696,9 +727,13 @@ function isNumeric(value) {
                 first_load = true
             }
 
-            if(document.getElementById("widgetEslNotCalc")){
-                BX.Sale.OrderAjaxComponent.result.TOTAL.DELIVERY_PRICE = 0
-                BX.Sale.OrderAjaxComponent.result.TOTAL.DELIVERY_PRICE_FORMATED = "0 &#8381;"
+            // Служба в виджете не выбрана: в итогах "не выбрана" (при DELIVERY_PRICE = 0 шаблон пишет
+            // "бесплатно"; пустая строка - NaN, выводится DELIVERY_PRICE_FORMATED). Только если отмечен
+            // пункт калькулятора: у другой выбранной доставки итоги не трогаем.
+            const eslSelected = BX.Sale.OrderAjaxComponent.getSelectedDelivery ? BX.Sale.OrderAjaxComponent.getSelectedDelivery() : null
+            if(document.getElementById("widgetEslNotCalc") && (!eslSelected || String(eslSelected.DESCRIPTION || '').indexOf('widgetEslNotCalc') !== -1)){
+                BX.Sale.OrderAjaxComponent.result.TOTAL.DELIVERY_PRICE = ''
+                BX.Sale.OrderAjaxComponent.result.TOTAL.DELIVERY_PRICE_FORMATED = eslMessage("ESHOP_LOGISTIC_TOTAL_DELIVERY_NOT_SELECTED") || "0 &#8381;"
                 BX.Sale.OrderAjaxComponent.result.TOTAL.ORDER_TOTAL_PRICE = BX.Sale.OrderAjaxComponent.result.TOTAL.ORDER_PRICE
                 BX.Sale.OrderAjaxComponent.result.TOTAL.ORDER_TOTAL_PRICE_FORMATED = formatPriceWithSpace(BX.Sale.OrderAjaxComponent.result.TOTAL.ORDER_PRICE) +" &#8381;"
                 // Форматирование цены с пробелом между тысячами

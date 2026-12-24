@@ -26,9 +26,11 @@ UI\Extension::load("ui.notification");
 // .esl-hint в settings.css) вместо родового ui.hint - на этой странице подключаемые
 // через UI\Extension ассеты не долетают до вывода (не тот пролог), а самодостаточный
 // CSS-тултип работает без какого-либо JS вообще.
-function eslHint(string $text): string
+// $html = true - текст уже готовый HTML (из lang модуля, со ссылками): не экранируется.
+function eslHint(string $text, string $modifier = '', bool $html = false): string
 {
-    return $text === '' ? '' : ' <span class="esl-hint" tabindex="0">?<span class="esl-hint__tip">' . htmlspecialcharsbx($text) . '</span></span>';
+    $class = 'esl-hint' . ($modifier !== '' ? ' ' . $modifier : '');
+    return $text === '' ? '' : ' <span class="' . htmlspecialcharsbx($class) . '" tabindex="0">?<span class="esl-hint__tip">' . ($html ? $text : htmlspecialcharsbx($text)) . '</span></span>';
 }
 
 // Приоритет источников габарита (Ширина/Высота/Длина): список из стандартного поля
@@ -161,6 +163,45 @@ function eslWidgetKeySitesField(array $siteList, string $moduleId): string
     $html .= '</div></div></div>';
 
     return $html;
+}
+
+/** Предупреждение под «Ключом виджета»: при включённом виджете ключ пустой или API его
+ * отклонил (Helpers\WidgetKey) - профили модуля на оформлении заказа скрыты.
+ * @param array $siteList [SITE_ID => название]
+ * @return array|null строка 'note' для __AdmSettingsDrawRow или null
+ */
+function eslWidgetKeyWarning(array $siteList): ?array
+{
+    if (!Option::get(Config::MODULE_ID, 'frame_lib')) {
+        return null;
+    }
+    // Ключ => сайты с этим ключом. Сайты называем, только если ключи у них разные
+    // (иначе у всех общий ключ модуля и список сайтов лишний).
+    $byKey = array();
+    foreach (($siteList ? array_keys($siteList) : array(false)) as $siteId) {
+        $byKey[\Eshoplogistic\Delivery\Helpers\WidgetKey::getKey($siteId)][] = $siteId !== false ? (string)$siteList[$siteId] : '';
+    }
+    $lines = array();
+    foreach ($byKey as $key => $sites) {
+        $site = count($byKey) > 1 ? Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_WIDGET_KEY_WARN_SITES', array('#SITES#' => implode(', ', array_filter($sites)))) : '';
+        if ($key === '') {
+            $lines[] = Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_WIDGET_KEY_EMPTY_WARN', array('#SITE#' => $site));
+            continue;
+        }
+        $at = \Eshoplogistic\Delivery\Helpers\WidgetKey::rejectedAt((string)$key);
+        if ($at > 0) {
+            $lines[] = Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_WIDGET_KEY_REJECTED_WARN', array(
+                '#KEY#' => '***' . mb_substr((string)$key, -4),
+                '#SITE#' => $site,
+                '#DATE#' => ConvertTimeStamp($at, 'FULL'),
+            ));
+        }
+    }
+    if (!$lines) {
+        return null;
+    }
+    return array('note' => '<div class="esl-status-note esl-status-note--warn esl-widget-key-warning">'
+        . implode('<br>', array_map('htmlspecialcharsbx', $lines)) . '</div>');
 }
 
 function eslSettingsToolbar(bool $withCache = false): string
@@ -999,6 +1040,8 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                 // null - пропускается __AdmSettingsDrawRow без вывода строки (при
                 // одном сайте отдельные ключи ни к чему).
                 count($siteList) > 1 ? array('note' => eslWidgetKeySitesField($siteList, $module_id)) : null,
+                // Ключ пустой или отклонён API - доставка модуля скрыта на чекауте (Helpers\WidgetKey)
+                eslWidgetKeyWarning($siteList),
                 // Сопоставление оплат влияет на расчёт доставки - сразу после доступа,
                 // а не в конце длинной страницы.
 				'<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SECTION_PAYMENT")) . '</span>',
@@ -1257,12 +1300,18 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
                 ),
                 // Автовыгрузка заказов - Agent\AutoExportHandler
                 '<span class="esl-section-heading">' . htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT')) . '</span>',
-                array('note' => Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT_NOTE')
-                    . '<br><br><a href="eshoplogistic_delivery_autoexport.php?lang=' . LANGUAGE_ID . '">'
-                    . htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT_JOURNAL')) . '</a>'),
+                // Описание автовыгрузки - в подсказке у галки (HTML из lang: абзацы и ссылка на
+                // документацию Битрикса; esl-hint--interactive - на подсказку можно навести курсор
+                // и нажать ссылку), под заголовком - только ссылка на журнал.
+                array('note' => '<div class="esl-settings-note-action esl-autoexport-journal">'
+                    . '<a href="eshoplogistic_delivery_autoexport.php?lang=' . htmlspecialcharsbx(LANGUAGE_ID) . '">'
+                    . htmlspecialcharsbx(Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT_JOURNAL')) . '</a></div>'),
                 array(
                     AutoExportHandler::OPTION_ENABLED,
-                    Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT_ENABLED'),
+                    Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT_ENABLED')
+                        . eslHint((string)Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_AUTO_EXPORT_NOTE', array(
+                            '#CRON_DOC_URL#' => 'https://dev.1c-bitrix.ru/learning/course/index.php?COURSE_ID=37&amp;LESSON_ID=5507',
+                        )), 'esl-hint--wide esl-hint--interactive', true),
                     'N',
                     array('checkbox')
                 ),

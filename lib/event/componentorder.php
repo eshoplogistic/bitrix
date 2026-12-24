@@ -31,6 +31,17 @@ class ComponentOrder
 	/** Код свойства "Адрес доставки", которое на доставке до ПВЗ скрываем и заполняем адресом пункта */
 	const ADDRESS_PROP_CODE = 'ADDRESS';
 
+	/** Цена выбора виджета, восстановленного из сессии ("Отключить проверку способа оплаты"),
+	 * для итогов страницы: ['price' => float, 'currency' => string] или null.
+	 * Заполняет orderDeliveryBuildListFrame, применяет OnSaleComponentOrderJsData (hideAddressForPvz).
+	 */
+	private static $restoredWidgetTotal = null;
+
+	/** Выбран пункт калькулятора, но служба в виджете ещё не выбрана: в итогах вместо
+	 * "Доставка: бесплатно" (сервер считает доставку 0) - "не выбрана". См. applyRestoredWidgetTotal.
+	 */
+	private static $widgetDeliveryNotSelected = false;
+
 	/** Adding button and delivery terms information for output
 	 * @param array $arResult
 	 * @param array $arUserResult
@@ -217,14 +228,15 @@ class ComponentOrder
                             $arResult['DELIVERY'][$profile['ID']]['DESCRIPTION'] .= $fullAddressField;
 						}
 
-                        if($priceEmpty && $arResult['DELIVERY'][$profile['ID']]['PRICE'] == 0.0){
-                            $arResult['DELIVERY'][$profile['ID']]['PRICE_FORMATED'] = $priceEmpty;
-                        }
-                        if($priceHide == 'Y'){
-                            $arResult['DELIVERY'][$profile['ID']]['PRICE_FORMATED'] = '';
-                        }
-
                         $arResult['DELIVERY'][$profile['ID']]['CALCULATE_DESCRIPTION'] = '';
+					}
+
+					// "Скрыть стоимость" и "текст вместо 0" - у всех профилей модуля в списке, а не
+					// только у выбранного (на карточках остальных служб цена была видна).
+					// Профиль с ошибкой расчёта не трогаем: цены у него нет, ошибку выводит шаблон.
+					if (isset($arResult['DELIVERY'][$profile['ID']])
+						&& !isset($arResult['DELIVERY'][$profile['ID']]['CALCULATE_ERRORS'])) {
+						self::applyPriceDisplayOptions($arResult['DELIVERY'][$profile['ID']], $priceEmpty, $priceHide);
 					}
 				}
 			}
@@ -373,6 +385,8 @@ class ComponentOrder
 	 */
 	public static function hideAddressForPvz(&$arResult, &$arParams)
 	{
+		self::applyRestoredWidgetTotal($arResult);
+
 		if (empty($arResult['JS_DATA']['ORDER_PROP']['properties'])) {
 			return;
 		}
@@ -406,6 +420,47 @@ class ComponentOrder
 		}
 		if ($isRemoved) {
 			$properties = array_values($properties);
+		}
+	}
+
+	/** Итоги страницы для выбора виджета, восстановленного из сессии после смены оплаты.
+	 * При обычном выборе цену в "Доставка" и "Итого" подставляет framev2-script.js (ответ на
+	 * запрос с eslData), а сервер в режиме виджета считает доставку 0 (skipRealCalculation).
+	 * При восстановлении из сессии запроса с eslData нет - без этой подстановки в итогах была
+	 * "Доставка 0" и "Итого" без доставки, хотя заказ сохраняется с ценой расчёта.
+	 * @param array $arResult
+	 */
+	private static function applyRestoredWidgetTotal(&$arResult)
+	{
+		$restored = self::$restoredWidgetTotal;
+		$notSelected = self::$widgetDeliveryNotSelected;
+		self::$restoredWidgetTotal = null;
+		self::$widgetDeliveryNotSelected = false;
+		if (!isset($arResult['JS_DATA']['TOTAL']) || !is_array($arResult['JS_DATA']['TOTAL'])) {
+			return;
+		}
+
+		// Шаблон пишет "бесплатно", если parseFloat(DELIVERY_PRICE) === 0; пустая строка даёт
+		// NaN, и выводится DELIVERY_PRICE_FORMATED. Итого остаётся без доставки - так и есть.
+		if ($notSelected && !$restored) {
+			$arResult['JS_DATA']['TOTAL']['DELIVERY_PRICE'] = '';
+			$arResult['JS_DATA']['TOTAL']['DELIVERY_PRICE_FORMATED'] = Loc::getMessage('ESHOP_LOGISTIC_TOTAL_DELIVERY_NOT_SELECTED');
+			return;
+		}
+		if (!$restored) {
+			return;
+		}
+
+		$total =& $arResult['JS_DATA']['TOTAL'];
+		$price = $restored['price'];
+		$currency = $restored['currency'];
+		$delta = $price - (float)($total['DELIVERY_PRICE'] ?? 0);
+
+		$total['DELIVERY_PRICE'] = $price;
+		$total['DELIVERY_PRICE_FORMATED'] = SaleFormatCurrency($price, $currency);
+		if (isset($total['ORDER_TOTAL_PRICE'])) {
+			$total['ORDER_TOTAL_PRICE'] = (float)$total['ORDER_TOTAL_PRICE'] + $delta;
+			$total['ORDER_TOTAL_PRICE_FORMATED'] = SaleFormatCurrency($total['ORDER_TOTAL_PRICE'], $currency);
 		}
 	}
 
@@ -676,7 +731,12 @@ class ComponentOrder
                                         $typeError['CHOSE_FRAME'] = 1;
                                     }
                                 }
-								if ($propertyCode == 'ESHOPLOGISTIC_PVZ') {
+								// Пункт выдачи проверяем только при оформлении нового заказа покупателем
+								// (как Dostavista ниже). Иначе уже оформленный заказ без пункта (проверку
+								// отключали или заказ создал менеджер) нельзя было ни сохранить, ни удалить.
+								if ($propertyCode == 'ESHOPLOGISTIC_PVZ'
+									&& $order->isNew()
+									&& !(defined('ADMIN_SECTION') && ADMIN_SECTION === true)) {
 									if ($isDeliveryHasPvz && !$propertyItem->getValue() && $delivery['CODE'] !== 'eslogistic:postrf_term' && !$requaryPvz) {
                                         $typeError['ESHOPLOGISTIC_PVZ'] = 1;
 									}
@@ -788,6 +848,30 @@ class ComponentOrder
 	}
 
 
+	/** Настройки "Скрыть стоимость доставки" (price_hide) и "Заменить расчётную стоимость
+	 * '0 руб' на текст" (price_empty) для пункта доставки на чекауте.
+	 * Шаблон sale.order.ajax выводит строку "Стоимость:" и плашку цены на карточке, если
+	 * PRICE >= 0 (или задана DELIVERY_DISCOUNT_PRICE), поэтому при скрытии цены эти ключи
+	 * убираются: одна пустая подпись оставляла строку "Стоимость:" без значения. На итог
+	 * заказа это не влияет - его шаблон берёт из TOTAL.
+	 * Текст вместо 0 - только для рассчитанной цены: без PRICE (служба в виджете ещё не
+	 * выбрана) "бесплатно" показывать нельзя.
+	 * @param array $item пункт $arResult['DELIVERY']
+	 * @param string $priceEmpty
+	 * @param string $priceHide
+	 */
+	private static function applyPriceDisplayOptions(array &$item, $priceEmpty, $priceHide)
+	{
+		if ($priceHide === 'Y') {
+			unset($item['PRICE'], $item['DELIVERY_DISCOUNT_PRICE'], $item['DELIVERY_DISCOUNT_PRICE_FORMATED']);
+			$item['PRICE_FORMATED'] = '';
+			return;
+		}
+		if ($priceEmpty && isset($item['PRICE']) && (float)$item['PRICE'] == 0.0) {
+			$item['PRICE_FORMATED'] = $priceEmpty;
+		}
+	}
+
 	private static function orderDeliveryBuildListFrame($arResult, $arUserResult)
 	{
 
@@ -797,8 +881,11 @@ class ComponentOrder
 		// SITE_ID - Option::get сам подставит общий ключ модуля, если для текущего
 		// сайта не задан отдельный override (мультисайтовость, см. options.php).
 		$widgetKey = Option::get(Config::MODULE_ID, 'widget_key', '', Main\Context::getCurrent()->getSite());
+		// Без ключа профили модуля уже скрыты (Helpers\WidgetKey::isShipmentAvailable), а
+		// остальные доставки сайта должны остаться: раньше здесь возвращалась пустая строка,
+		// и в $arResult['DELIVERY'] пропадали все службы, включая чужие.
 		if (!$widgetKey)
-			return '';
+			return isset($arResult['DELIVERY']) ? $arResult['DELIVERY'] : [];
 
 		$request = Main\Application::getInstance()->getContext()->getRequest();
 		$requestDataEsl = $request->getPost("eslData");
@@ -854,11 +941,13 @@ class ComponentOrder
             //$session->remove('dataEsl');
 
             $apiPaymentCheck = Option::get(Config::MODULE_ID, 'api_payment_check');
+            $restoredFromSession = false;
             if($session->has('dataEsl') && !$requestDataEsl && $apiPaymentCheck){
                 $requestDataEslTmp = $session->get('dataEsl');
                 $requestDataEslTmp = \Bitrix\Main\Web\Json::decode($requestDataEslTmp);
                 if($requestDataEslTmp['paymentId'] != $arUserResult['PAY_SYSTEM_ID'] ){
                     $requestDataEsl = \Bitrix\Main\Web\Json::encode($requestDataEslTmp);
+                    $restoredFromSession = true;
                 }
                 $requestDataEslTmp = '';
             }
@@ -1107,6 +1196,10 @@ class ComponentOrder
             $deliveryLogoPath = CFile::GetFileArray($delivery['LOGOTIP']);
             $deliveryResult['LOGOTIP'] = $deliveryLogoPath;
             $deliveryResult['DESCRIPTION'] .= "<input id='widgetEslNotCalc' value='1' type='hidden'>";
+            // в итогах - "не выбрана", а не "бесплатно" (только если отмечен этот пункт)
+            if ($check) {
+                self::$widgetDeliveryNotSelected = true;
+            }
 		} elseif (array_key_exists('price', $requestDataEsl)) {
             // Раньше цену виджета сюда не подставляли (мёртвая ветка: $requestDataEsl['price']
             // проверялся внутри "if (!$requestDataEsl)", где сам $requestDataEsl всегда пуст).
@@ -1119,6 +1212,13 @@ class ComponentOrder
             // источник, которому можно доверять для отображаемой цены в этом режиме.
             $deliveryResult['PRICE'] = $requestDataEsl['price'];
             $deliveryResult['PRICE_FORMATED'] = CurrencyFormat($requestDataEsl['price'], $deliveryResult['CURRENCY']);
+            // Выбор восстановлен из сессии - итоги страницы подставит applyRestoredWidgetTotal
+            if (!empty($restoredFromSession) && is_numeric($requestDataEsl['price'])) {
+                self::$restoredWidgetTotal = array(
+                    'price' => (float)$requestDataEsl['price'],
+                    'currency' => (string)($deliveryResult['CURRENCY'] ?? 'RUB'),
+                );
+            }
 		}
 
 		$deliveryResult['CALCULATE_DESCRIPTION'] = '';
@@ -1138,15 +1238,11 @@ class ComponentOrder
         $locationTypeIdsStr = implode(',', $locationTypeIds);
         $deliveryResult['DESCRIPTION'] .= '<input id="eslogic-location-fields" value="' . htmlspecialcharsbx($locationTypeIdsStr, ENT_QUOTES) . '" type="hidden">';
 
-        $priceEmpty = Option::get(Config::MODULE_ID, 'price_empty');
-        // Только для рассчитанной цены: без выбора службы PRICE нет, "бесплатно" показывать нельзя
-        if($priceEmpty && isset($deliveryResult['PRICE']) && $deliveryResult['PRICE'] == 0.0){
-            $deliveryResult['PRICE_FORMATED'] = $priceEmpty;
-        }
-        $priceHide = Option::get(Config::MODULE_ID, 'price_hide');
-        if($priceHide == 'Y'){
-            $deliveryResult['PRICE_FORMATED'] = '';
-        }
+        self::applyPriceDisplayOptions(
+            $deliveryResult,
+            Option::get(Config::MODULE_ID, 'price_empty'),
+            Option::get(Config::MODULE_ID, 'price_hide')
+        );
 
 
         $arResult['DELIVERY'][$deliveryResult['ID']] = $deliveryResult;

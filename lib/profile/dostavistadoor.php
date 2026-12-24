@@ -78,6 +78,7 @@ class DostavistaDoor extends \Bitrix\Sale\Delivery\Services\Base
     {
         // Dostavista возит только внутри города отправления из ЛК: API отвечает 422 - не показываем, 428 (нужен адрес) - показываем.
         return Helpers\StoreStock::isShipmentAvailable($shipment)
+            && Helpers\WidgetKey::isShipmentAvailable($shipment)
             && Helpers\CalculateHandler::isServiceAvailableInCity($shipment, self::$service, $this->getConfigValues());
     }
 
