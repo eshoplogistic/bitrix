@@ -369,22 +369,28 @@ class AjaxHandler extends Controller
         // Ключ виджета отклонён API - запоминаем (профили модуля скрываются на чекауте, см.
         // Helpers\WidgetKey) и говорим об этом скрипту модуля: framev2-script.js один раз
         // обновит форму заказа, чтобы пункт пропал сразу, без перезагрузки страницы.
+        // Ответу на запрос с параметрами посетителя не доверяем: запрос без ключа или с чужим
+        // суффиксом ключа API тоже отклонит, и любой посетитель мог бы скрыть доставку у всех.
+        // Поэтому отказ только запускает проверку сервером (WidgetKey::confirmRejected): ключ
+        // из настроек, без параметров запроса.
         if ($method === 'widget/client' && is_array($out)) {
-            // Ключ - из запроса виджета, а если его там нет (виджет может передавать ключ иначе) -
-            // тот, что модуль сам выдал виджету на этой странице (rememberIssuedWidgetKey).
-            $requestKey = \Eshoplogistic\Delivery\Helpers\WidgetKey::normalize($request->getPost('key'));
-            $keySource = 'request';
-            if ($requestKey === '') {
-                $keySource = 'session';
-                $requestKey = \Eshoplogistic\Delivery\Helpers\WidgetKey::normalize(
-                    (string)Application::getInstance()->getSession()->get(self::WIDGET_KEY_SESSION)
-                );
+            // Ключ, который модуль сам выдал виджету на этой странице (rememberIssuedWidgetKey),
+            // иначе ключ из настроек сайта
+            $widgetKey = \Eshoplogistic\Delivery\Helpers\WidgetKey::normalize(
+                (string)Application::getInstance()->getSession()->get(self::WIDGET_KEY_SESSION)
+            );
+            if ($widgetKey === '') {
+                $widgetKey = \Eshoplogistic\Delivery\Helpers\WidgetKey::getKey(defined('SITE_ID') ? SITE_ID : null);
             }
             if (\Eshoplogistic\Delivery\Helpers\WidgetKey::isRejectResponse($out)) {
-                \Eshoplogistic\Delivery\Helpers\WidgetKey::markRejected($requestKey, $keySource);
-                $out['esl_widget_key_rejected'] = true;
-            } elseif (\Eshoplogistic\Delivery\Helpers\WidgetKey::isAcceptResponse($out)) {
-                \Eshoplogistic\Delivery\Helpers\WidgetKey::markAccepted($requestKey);
+                if (\Eshoplogistic\Delivery\Helpers\WidgetKey::confirmRejected($widgetKey, function ($key) {
+                    return self::ApiQuery('widget/client', ['key' => $key]);
+                })) {
+                    $out['esl_widget_key_rejected'] = true;
+                }
+            } elseif (\Eshoplogistic\Delivery\Helpers\WidgetKey::isAcceptResponse($out)
+                && \Eshoplogistic\Delivery\Helpers\WidgetKey::normalize($request->getPost('key')) === $widgetKey) {
+                \Eshoplogistic\Delivery\Helpers\WidgetKey::markAccepted($widgetKey);
             }
         }
 

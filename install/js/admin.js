@@ -441,9 +441,9 @@ function eslUnlToday() {
 }
 
 // Та же проверка, что у сервера (Unloading::normalizePlaceDimensions): три положительных
-// числа через "*", "x", "х" или "×".
+// числа через "*", "x", "х" или знак умножения (\u00d7).
 function eslUnlIsDimensions(value) {
-    var parts = String(value).trim().split(/\s*[*xхXХ×]\s*/);
+    var parts = String(value).trim().split(/\s*[*xхXХ\u00d7]\s*/);
     return parts.length === 3 && parts.every(function (part) {
         part = part.replace(',', '.');
         return /^\d+(\.\d+)?$/.test(part) && parseFloat(part) > 0;

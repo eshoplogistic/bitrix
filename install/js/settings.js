@@ -950,9 +950,9 @@ function eslAddressOrderRender(select, widget) {
         name.title = option.textContent;
         row.appendChild(name);
 
-        row.appendChild(button('esl-addrorder__move', '↑', BX.message('ESHOP_LOGISTIC_SETTINGS_ADDR_UP'), index === 0, function () { move(index, -1); }));
-        row.appendChild(button('esl-addrorder__move', '↓', BX.message('ESHOP_LOGISTIC_SETTINGS_ADDR_DOWN'), index === selected.length - 1, function () { move(index, 1); }));
-        row.appendChild(button('esl-dimpriority__row-remove', '×', BX.message('ESHOP_LOGISTIC_SETTINGS_DIM_REMOVE_TITLE'), false, function () {
+        row.appendChild(button('esl-addrorder__move', '\u2191', BX.message('ESHOP_LOGISTIC_SETTINGS_ADDR_UP'), index === 0, function () { move(index, -1); }));
+        row.appendChild(button('esl-addrorder__move', '\u2193', BX.message('ESHOP_LOGISTIC_SETTINGS_ADDR_DOWN'), index === selected.length - 1, function () { move(index, 1); }));
+        row.appendChild(button('esl-dimpriority__row-remove', '\u00d7', BX.message('ESHOP_LOGISTIC_SETTINGS_DIM_REMOVE_TITLE'), false, function () {
             var list = eslAddressOrderSelected(select);
             list.splice(index, 1);
             eslAddressOrderApply(select, list);
@@ -1062,7 +1062,7 @@ function eslSenderCitiesRender() {
         remove.type = 'button';
         remove.className = 'esl-dimpriority__row-remove';
         remove.title = BX.message('ESHOP_LOGISTIC_SETTINGS_DIM_REMOVE_TITLE');
-        remove.textContent = '×';
+        remove.textContent = '\u00d7';
         remove.addEventListener('click', function () {
             var current = eslSenderCitiesGetList();
             current.splice(index, 1);
@@ -1192,7 +1192,7 @@ function eslStockStoresRenderZones(box, storeId) {
         remove.type = 'button';
         remove.className = 'esl-stockstores__zone-remove';
         remove.title = BX.message('ESHOP_LOGISTIC_SETTINGS_DIM_REMOVE_TITLE');
-        remove.textContent = '×';
+        remove.textContent = '\u00d7';
         remove.addEventListener('click', function () {
             var current = eslStockStoresGetMap()[storeId] || [];
             eslStockStoresSetZones(storeId, current.filter(function (c) { return c !== code; }));
@@ -1393,7 +1393,7 @@ function eslSetToday() {
 
 // Та же проверка, что при выгрузке (Unloading::normalizePlaceDimensions).
 function eslSetIsDimensions(value) {
-    var parts = String(value).trim().split(/\s*[*xхXХ×]\s*/);
+    var parts = String(value).trim().split(/\s*[*xхXХ\u00d7]\s*/);
     return parts.length === 3 && parts.every(function (part) {
         part = part.replace(',', '.');
         return /^\d+(\.\d+)?$/.test(part) && parseFloat(part) > 0;

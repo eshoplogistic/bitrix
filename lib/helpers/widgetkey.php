@@ -15,7 +15,9 @@ use Eshoplogistic\Delivery\Config;
  *
  * Отклонённый ключ узнаём по ответу widget/client, который виджет запрашивает через прокси
  * модуля (AjaxHandler::widgetDataAction), см. isRejectResponse(). Другие ошибки (город,
- * адрес, недоступность API) ключ не помечают.
+ * адрес, недоступность API) ключ не помечают. Такой ответ только запускает проверку сервером
+ * (confirmRejected): параметры запроса задаёт посетитель, и без проверки любой мог бы
+ * скрыть доставку у всех покупателей запросом без ключа.
  * Отказ хранится в опции widget_key_rejected: {md5(ключ): время последнего отказа}.
  * - Доставка скрыта REJECT_TTL секунд с последнего отказа. Потом пункт снова выводится,
  *   виджет ещё раз проверит ключ (1 запрос widget/client) - так модуль сам заметит, что ключ
@@ -27,6 +29,8 @@ class WidgetKey
 {
     public const OPTION_REJECTED = 'widget_key_rejected';
     public const REJECT_TTL = 600;
+    /** Проверка ключа сервером (confirmRejected) - не чаще раза в столько секунд */
+    public const VERIFY_INTERVAL = 60;
     /** Старые отметки (ключ давно сменили) удаляются при следующей записи */
     private const KEEP_TTL = 2592000;
 
@@ -65,11 +69,55 @@ class WidgetKey
         }
         $status = (int)($response['http_status'] ?? 0);
         if ($status === 422) {
-            return isset($response['errors']) && is_array($response['errors'])
-                && array_key_exists('key', $response['errors']);
+            return self::isKeyErrorResponse($response);
         }
         return $status === 403 && empty($response['data'])
             && mb_stripos((string)($response['http_status_message'] ?? ''), 'Доступ запрещ') !== false;
+    }
+
+    /** Проверка ключа сервером после отказа API на запрос виджета. Сервер сам отправляет
+     * widget/client только с ключом из настроек (без суффикса и параметров посетителя), и
+     * отметка ставится, только если API ответил 422 errors.key («Ключ отсутствует или указан
+     * не верно») - такой ответ на настоящий ключ посетитель вызвать не может.
+     * Не чаще раза в VERIFY_INTERVAL секунд на ключ и не во время действующей отметки.
+     * @param string $key ключ из настроек (или выданный модулем на странице)
+     * @param callable $query function(string $key): ответ API widget/client
+     * @return bool true - ключ отклонён (отметка действует)
+     */
+    public static function confirmRejected(string $key, callable $query): bool
+    {
+        if ($key === '') {
+            return false;
+        }
+        if (self::isBlocked($key)) {
+            return true;
+        }
+        $cache = \Bitrix\Main\Data\Cache::createInstance();
+        $cacheId = 'widget_key_verify_' . md5($key);
+        if ($cache->initCache(self::VERIFY_INTERVAL, $cacheId, Config::CACHE_DIR)) {
+            return false;
+        }
+        if ($cache->startDataCache(self::VERIFY_INTERVAL, $cacheId, Config::CACHE_DIR)) {
+            $cache->endDataCache(time());
+        }
+
+        $response = $query($key);
+        if (!self::isKeyErrorResponse($response)) {
+            return false;
+        }
+        self::markRejected($key, 'server');
+        return true;
+    }
+
+    /** 422 и errors.key - API не знает такой ключ
+     * @param mixed $response
+     * @return bool
+     */
+    public static function isKeyErrorResponse($response): bool
+    {
+        return is_array($response) && (int)($response['http_status'] ?? 0) === 422
+            && isset($response['errors']) && is_array($response['errors'])
+            && array_key_exists('key', $response['errors']);
     }
 
     /** Ответ API подтверждает, что ключ рабочий
@@ -110,7 +158,7 @@ class WidgetKey
     /** Отметить отказ. Запись в БД и журнал - только при переходе «рабочий -> отклонён»
      * (или когда прошлая отметка уже истекла), а не на каждый запрос.
      * @param string $key
-     * @param string $source откуда взят ключ: request (запрос виджета) или session (выданный модулем)
+     * @param string $source кто определил отказ (server - проверка confirmRejected)
      * @return bool true - отметка записана сейчас
      */
     public static function markRejected(string $key, string $source = 'request'): bool
@@ -128,7 +176,7 @@ class WidgetKey
             'MODULE_ID' => Config::MODULE_ID,
             'ITEM_ID' => '***' . mb_substr($key, -4),
             'DESCRIPTION' => 'widget/client: key rejected by API, eShopLogistic delivery is hidden at checkout for '
-                . self::REJECT_TTL . ' s (key from ' . ($source === 'session' ? 'session' : 'request') . ')',
+                . self::REJECT_TTL . ' s (checked by ' . ($source === 'server' ? 'server' : 'request') . ')',
         ]);
         return true;
     }

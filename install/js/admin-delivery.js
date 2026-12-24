@@ -46,7 +46,7 @@
             + '<div class="esl-ad-actions"><button type="button" class="esl-ad-btn" data-close></button></div>';
         dialog.querySelector('h2').textContent = msg('TITLE');
         dialog.querySelector('.esl-ad-heading [data-close]').setAttribute('aria-label', msg('CLOSE'));
-        dialog.querySelector('.esl-ad-heading [data-close]').textContent = '×';
+        dialog.querySelector('.esl-ad-heading [data-close]').textContent = '\u00d7';
         dialog.querySelector('.esl-ad-actions [data-close]').textContent = msg('CLOSE');
         dialog.querySelector('[role=alert]').textContent = message;
         dialog.querySelectorAll('[data-close]').forEach(function (button) {
@@ -83,7 +83,7 @@
             node.textContent = msg(node.getAttribute('data-text'));
         });
         var heading = dialog.querySelector('.esl-ad-heading [data-close]');
-        heading.textContent = '×';
+        heading.textContent = '\u00d7';
         heading.setAttribute('aria-label', msg('CLOSE'));
         dialog.querySelector('[data-city-loading]').setAttribute('aria-label', msg('CITY_LOADING'));
 
