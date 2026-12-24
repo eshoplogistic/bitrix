@@ -785,20 +785,106 @@
 
 .esl-freight-picker {
     flex: 1 0 100%;
-    padding: 8px;
+    box-sizing: border-box;
+    padding: 10px;
     border: 1px solid var(--esl-border);
-    border-radius: 6px;
+    border-radius: var(--esl-radius-sm);
+    background: var(--esl-bg-subtle);
 }
 
-.esl-freight-picker input {
-    max-width: 100%;
+.esl-freight-picker__row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
-.esl-freight-picker [aria-live] button {
+/* type=search не попадает под общие правила для input[type=text] - оформляем так же */
+#unloading .esl-freight-picker__query {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto !important;
+    height: 36px;
+    box-sizing: border-box;
+    padding: 5px 10px;
+    border: 1px solid #c8d0e0;
+    border-radius: var(--esl-radius-sm);
+    background: #fff;
+    color: var(--esl-text);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+#unloading .esl-freight-picker__query:focus {
+    border-color: var(--esl-accent);
+    box-shadow: 0 0 0 3px var(--esl-accent-soft);
+}
+
+.esl-freight-picker__submit {
+    flex: none;
+    height: 36px;
+    padding: 0 16px;
+    border: 1px solid var(--esl-accent);
+    border-radius: var(--esl-radius-sm);
+    background: var(--esl-accent);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.esl-freight-picker__submit:hover {
+    background: var(--esl-accent-dark);
+    border-color: var(--esl-accent-dark);
+}
+
+.esl-freight-picker__submit:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+/* Сообщения поиска (ищем / не найдено / ошибка) - текстом, найденное - списком */
+.esl-freight-picker__results {
+    font-size: 12px;
+    color: var(--esl-text-muted);
+}
+
+.esl-freight-picker__results:not(:empty) {
+    margin-top: 8px;
+}
+
+.esl-freight-picker__results:has(.esl-freight-picker__item) {
+    max-height: 220px;
+    overflow-y: auto;
+    border: 1px solid var(--esl-border);
+    border-radius: var(--esl-radius-sm);
+    background: #fff;
+}
+
+.esl-freight-picker__item {
     display: block;
-    margin-top: 6px;
-    white-space: normal;
+    width: 100%;
+    padding: 8px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--esl-bg-subtle);
+    background: transparent;
+    color: var(--esl-text);
+    font-size: 13px;
     text-align: left;
+    white-space: normal;
+    cursor: pointer;
+    transition: background 0.12s;
+}
+
+.esl-freight-picker__item:last-child {
+    border-bottom: 0;
+}
+
+.esl-freight-picker__item:hover,
+.esl-freight-picker__item:focus {
+    background: var(--esl-accent-soft);
+    outline: none;
 }
 
 @media (max-width: 720px) {

@@ -479,16 +479,22 @@ function wireFreightSearch(table) {
         var picker = document.createElement('div');
         picker.className = 'esl-freight-picker';
         picker.hidden = true;
+        var row = document.createElement('div');
+        row.className = 'esl-freight-picker__row';
         var query = document.createElement('input');
         query.type = 'search';
+        query.className = 'esl-freight-picker__query';
         query.setAttribute('aria-label', BX.message('ESHOP_LOGISTIC_SETTINGS_FREIGHT_QUERY'));
         query.placeholder = BX.message('ESHOP_LOGISTIC_SETTINGS_FREIGHT_QUERY');
         var submit = document.createElement('button');
         submit.type = 'button';
+        submit.className = 'esl-freight-picker__submit';
         submit.textContent = button.textContent;
         var results = document.createElement('div');
+        results.className = 'esl-freight-picker__results';
         results.setAttribute('aria-live', 'polite');
-        picker.append(query, submit, results);
+        row.append(query, submit);
+        picker.append(row, results);
         button.parentNode.appendChild(picker);
         button.setAttribute('aria-expanded', 'false');
 
@@ -514,6 +520,7 @@ function wireFreightSearch(table) {
                 response.data.forEach(function (entry) {
                     var item = document.createElement('button');
                     item.type = 'button';
+                    item.className = 'esl-freight-picker__item';
                     item.textContent = entry.name;
                     item.addEventListener('click', function () {
                         target.value = entry.code;
