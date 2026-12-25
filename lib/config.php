@@ -18,21 +18,36 @@ class Config
 	const DELIVERY_CODE = 'eslogistic';
 	const CACHE_TIME = 3600;
 	const CACHE_DIR = 'eshoplogistic';
+	// Остаток дней работы аккаунта (бесплатные + оплаченные), при котором статус на
+	// странице настроек становится жёлтым с просьбой пополнить баланс.
+	const AUTH_EXPIRING_DAYS = 3;
+	// Адрес API eShopLogistic для всех серверных запросов (Helpers\Client и прокси виджета
+	// корзины AjaxHandler::widgetDataAction). Боевое значение не менять: QA-скилл на время
+	// теста подставляет адрес локального мок-сервера и возвращает это значение (git diff).
 	const API_UNLOADIG = 'https://api.esplc.ru/';
 	const PARTNER_KEY = '264a7a5d5882787.70413622';
-	// Тестовый режим выгрузки заказов (портировано из МойСклад, AppConfig->appFake) —
+	// Тестовый режим выгрузки заказов (портировано из МойСклад, AppConfig->appFake) -
 	// API eShopLogistic подменяет ответ вместо реального обращения к ТК. Меняется вручную
-	// в коде (не в админке — только для разработчика), не забыть вернуть 0 после теста.
+	// в коде (не в админке - только для разработчика), не забыть вернуть 0 после теста.
 	// Значения проверены вживую (одинаковы для action=create и action=get):
 	// 0 - выключено (реальная отправка);
 	// 1 - фейковый успешный ответ (200, данные созданного заказа: order/state);
-	// 2 - фейковый ответ 200, но с данными трекинга (status/track) вместо заказа —
+	// 2 - фейковый ответ 200, но с данными трекинга (status/track) вместо заказа -
 	//     НЕ ошибка валидации, вопреки комментарию в МойСклад для этого же параметра;
 	// 3 - фейковая ошибка выгрузки (422, errors внутри data)
 	const API_FAKE_MODE = 0;
+	// События модуля для доработчиков проекта: позволяют скорректировать массив данных
+	// прямо перед отправкой запроса во внешний API (расчёт стоимости / выгрузка заказа ТК),
+	// когда штатных настроек модуля не хватает. Подписка - обычным
+	// EventManager::addEventHandler(Config::MODULE_ID, Config::EVENT_BEFORE_CALCULATE, ...)
+	// в init.php проекта, обработчик возвращает EventResult::SUCCESS с массивом полей для замены.
+	const EVENT_BEFORE_CALCULATE = 'onBeforeCalculate';
+	const EVENT_BEFORE_EXPORT = 'onBeforeExport';
 	public $pvzBalloonLang;
 	public $priceError;
 	public $locationError;
+	public $stockError;
+	public $dataError;
 
 
 	public function __construct()
@@ -48,6 +63,8 @@ class Config
 			'delline_term'  =>  'Eshoplogistic\Delivery\Profile\DellineTerminal',
 			'dpd_door'      =>  'Eshoplogistic\Delivery\Profile\DpdDoor',
 			'dpd_term'      =>  'Eshoplogistic\Delivery\Profile\DpdTerminal',
+			'integral_door' => 'Eshoplogistic\Delivery\Profile\IntegralDoor',
+			'integral_term' => 'Eshoplogistic\Delivery\Profile\IntegralTerminal',
 			'iml_door'      =>  'Eshoplogistic\Delivery\Profile\ImlDoor',
 			'iml_term'      =>  'Eshoplogistic\Delivery\Profile\ImlTerminal',
 			'pecom_door'    =>  'Eshoplogistic\Delivery\Profile\PecomDoor',
@@ -84,31 +101,22 @@ class Config
 		$this->profileList = array(
 			'baikal_door'   => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_BAIKAL_DOOR"),
 			'baikal_term'   => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_BAIKAL_TERMINAL"),
-			// boxberry_door/boxberry_term намеренно убраны отсюда (но не из profileClasses/
-			// getEventDeliveryList выше) — Boxberry как служба больше не поддерживается и не
-			// должна предлагаться при создании НОВОГО профиля, но у магазинов, где она уже
-			// настроена, класс должен продолжать резолвиться (InitDeliveryService::
-			// getChildrenClassNames() без PROFILE_ID отдаёт весь profileClasses на каждом
-			// оформлении заказа — удаление класса/файла ломает оформление заказа вообще всем).
 			'custom_door'   => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_CUSTOM_DOOR"),
 			'custom_term'   => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_CUSTOM_TERMINAL"),
 			'delline_door'  => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_DELLINE_DOOR"),
 			'delline_term'  => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_DELLINE_TERMINAL"),
 			'dpd_door'      => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_DPD_DOOR"),
 			'dpd_term'      => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_DPD_TERMINAL"),
-			'iml_door'      => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_IML_DOOR"),
-			'iml_term'      => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_IML_TERMINAL"),
+			'integral_door' => Loc::getMessage('ESHOP_LOGISTIC_PROFILELIST_INTEGRAL_DOOR'),
+			'integral_term' => Loc::getMessage('ESHOP_LOGISTIC_PROFILELIST_INTEGRAL_TERMINAL'),
 			'pecom_door'    => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_PECOM_DOOR"),
 			'pecom_term'    => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_PECOM_TERMINAL"),
 			'postrf_term'   => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_POSTRF_TERMINAL"),
 			'postrf_door'   => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_POSTRF_DOOR"),
 			'sdek_door'     => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_SDEK_DOOR"),
 			'sdek_term'     => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_SDEK_TERMINAL"),
-			'ozon_door'     => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_OZON_DOOR"),
-			'ozon_term'     => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_OZON_TERMINAL"),
 			'zde_door'      => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_ZDE_DOOR"),
 			'zde_term'      => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_ZDE_TERMINAL"),
-			'picpoint_term' => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_PICPOINT_TERMINAL"),
 			'energija_door' => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_ENERGIJA_DOOR"),
 			'energija_term' => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_ENERGIJA_TERMINAL"),
 			'vozovoz_door'  => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_VOZOVOZ_DOOR"),
@@ -116,8 +124,6 @@ class Config
 			'grastin_door'  => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_GRASTIN_DOOR"),
 			'grastin_term'  => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_GRASTIN_TERMINAL"),
 			'fivepost_term' => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_FIVEPOST_TERMINAL"),
-			'sberlogistics_door'  => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_SBERLOGISTICS_DOOR"),
-			'sberlogistics_term'  => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_SBERLOGISTICS_TERMINAL"),
 			'yandex_door'  => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_YANDEX_DOOR"),
 			'yandex_term'  => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_YANDEX_TERMINAL"),
             'dostavista_door'  => Loc::GetMessage("ESHOP_LOGISTIC_PROFILELIST_DOSTAVISTA_DOOR"),
@@ -131,7 +137,8 @@ class Config
 
 		$this->priceError = Loc::getMessage("ESHOP_LOGISTIC_DELIVERY_PRICE_ERROR");
 		$this->locationError = Loc::getMessage("ESHOP_LOGISTIC_DELIVERY_LOCATION_ERROR");
-		$this->dataErrorError = Loc::getMessage("ESHOP_LOGISTIC_DELIVERY_DATA_ERROR");
+		$this->stockError = Loc::getMessage("ESHOP_LOGISTIC_DELIVERY_STOCK_ERROR");
+		$this->dataError = Loc::getMessage("ESHOP_LOGISTIC_DELIVERY_DATA_ERROR");
 	}
 
 	/** Get delivery list for module event
@@ -155,6 +162,8 @@ class Config
 			'\Eshoplogistic\Delivery\Profile\DellineTerminal' => $path.'/lib/profile/dellineterminal.php',
 			'\Eshoplogistic\Delivery\Profile\DpdDoor' => $path.'/lib/profile/dpddoor.php',
 			'\Eshoplogistic\Delivery\Profile\DpdTerminal' => $path.'/lib/profile/dpdterminal.php',
+			'\Eshoplogistic\Delivery\Profile\IntegralDoor' => $path.'/lib/profile/integraldoor.php',
+			'\Eshoplogistic\Delivery\Profile\IntegralTerminal' => $path.'/lib/profile/integralterminal.php',
 			'\Eshoplogistic\Delivery\Profile\ImlDoor' => $path.'/lib/profile/imldoor.php',
 			'\Eshoplogistic\Delivery\Profile\ImlTerminal' => $path.'/lib/profile/imlterminal.php',
 			'\Eshoplogistic\Delivery\Profile\PecomDoor' => $path.'/lib/profile/pecomdoor.php',
@@ -213,22 +222,23 @@ class Config
 
 	// Сверка с эталонным МойСклад (Iframe.php, по каждой службе): часть общих настроек
 	// доставки там показывается не всем ТК, а только тем, где они осмысленны. Список
-	// служб по каждой фиче держится здесь, единой копией — используется и в options.php
+	// служб по каждой фиче держится здесь, единой копией - используется и в options.php
 	// (что показывать в настройках), и в form.php/unloading.php (что реально применять),
 	// чтобы старое сохранённое значение настройки не продолжало тихо действовать для
 	// службы, для которой поле убрали из интерфейса. СберЛогистику и Почталион МойСклад
-	// вообще не поддерживает — сравнивать не с чем, для них поведение не меняем.
+	// вообще не поддерживает - сравнивать не с чем, для них поведение не меняем.
 	const CARRIER_FEATURE_SCOPE = array(
-		'pickup_terminal'  => array('sdek', 'boxberry', 'yandex', 'delline', 'kit', 'pecom', 'baikal', 'dpd', 'sberlogistics', 'pochtalion'),
-		'type_price_null'  => array('sdek', 'boxberry', 'yandex', 'fivepost', 'delline', 'kit', 'postrf', 'pecom', 'sberlogistics', 'pochtalion'),
-		'take_payment'     => array('sdek', 'yandex', 'fivepost', 'postrf', 'sberlogistics', 'pochtalion'),
-		'combine_places'   => array('sdek', 'sberlogistics', 'pochtalion'),
+		'pickup_terminal'  => array('sdek', 'boxberry', 'yandex', 'delline', 'kit', 'pecom', 'baikal', 'magnit', 'dpd', 'integral', 'sberlogistics', 'pochtalion'),
+		'type_price_null'  => array('sdek', 'boxberry', 'yandex', 'fivepost', 'delline', 'kit', 'postrf', 'pecom', 'dpd', 'sberlogistics', 'pochtalion'),
+		'take_payment'     => array('sdek', 'yandex', 'fivepost', 'postrf', 'dpd', 'sberlogistics', 'pochtalion'),
+		'combine_places'   => array('sdek', 'yandex', 'fivepost', 'postrf', 'delline', 'baikal', 'kit', 'magnit', 'dpd', 'integral', 'sberlogistics', 'pochtalion'),
+		'sender_company'   => array('delline', 'kit', 'halva', 'magnit', 'integral'),
 		'seller'           => array('sdek', 'sberlogistics', 'pochtalion'),
-		// Отдельный список — источник другой (unloading.html.php, сама форма выгрузки
+		// Отдельный список - источник другой (unloading.html.php, сама форма выгрузки
 		// заказа у МойСклад, а не Iframe.php с настройками): там блок "Способ отгрузки
-		// в ТК" / "Код терминала" скрыт целиком только у 5Post и Почты России — у Magnit
+		// в ТК" / "Код терминала" скрыт целиком только у 5Post и Почты России - у Magnit
 		// он показывается, хотя дефолта в настройках для него нет (см. 'pickup_terminal').
-		'pickup_select'    => array('sdek', 'boxberry', 'yandex', 'delline', 'kit', 'pecom', 'halva', 'baikal', 'magnit', 'dpd', 'sberlogistics', 'pochtalion'),
+		'pickup_select'    => array('sdek', 'boxberry', 'yandex', 'delline', 'kit', 'pecom', 'halva', 'baikal', 'magnit', 'dpd', 'integral', 'sberlogistics', 'pochtalion'),
 	);
 
 	/** Доступна ли фича (см. CARRIER_FEATURE_SCOPE) для данной службы доставки
@@ -241,49 +251,51 @@ class Config
 		return in_array($carrierCode, self::CARRIER_FEATURE_SCOPE[$feature] ?? array(), true);
 	}
 
-	// Набор печатных форм по каждой ТК — портировано из МойСклад (views/widgets/unloadingprint.html.php).
-	// 'mode'/'type' — значения, передаваемые в API (action=print); 'danger' — форма, которую
-	// МС визуально выделяет как отдельную от "обычных" (Акт приёма-передачи), у нас — тем же
+	// Набор печатных форм по каждой ТК - портировано из МойСклад (views/widgets/unloadingprint.html.php).
+	// 'mode'/'type' - значения, передаваемые в API (action=print); 'danger' - форма, которую
+	// МС визуально выделяет как отдельную от "обычных" (Акт приёма-передачи), у нас - тем же
 	// принципом, что и опасное действие "Удалить у ТК" в clearstatus.php.
+	// 'label' - суффикс языковой фразы ESHOP_LOGISTIC_UNLOADING_PRINT_FORM_* (lang-файл
+	// print.php), а не сам текст: вне lang/ Маркетплейс кириллицу не перекодирует.
 	const PRINT_FORM_BUTTONS = array(
 		'delline' => array(
-			array('mode' => 'bill', 'label' => 'Печать счёта'),
-			array('mode' => 'order', 'label' => 'Печать ТТН'),
-			array('mode' => 'invoice', 'label' => 'Печать счёт-фактуры'),
-			array('mode' => 'label', 'label' => 'Печать этикеток'),
+			array('mode' => 'bill', 'label' => 'BILL'),
+			array('mode' => 'order', 'label' => 'TTN'),
+			array('mode' => 'invoice', 'label' => 'INVOICE'),
+			array('mode' => 'label', 'label' => 'TAGS'),
 		),
 		'sdek' => array(
-			array('mode' => 'barcodes', 'label' => 'Печать штрихкодов'),
-			array('mode' => 'order', 'label' => 'Печать накладных'),
+			array('mode' => 'barcodes', 'label' => 'BARCODES'),
+			array('mode' => 'order', 'label' => 'WAYBILLS'),
 		),
 		'dpd' => array(
-			array('mode' => 'label', 'label' => 'Печать наклеек'),
-			array('mode' => 'order', 'label' => 'Печать накладной'),
+			array('mode' => 'label', 'label' => 'STICKERS'),
+			array('mode' => 'order', 'label' => 'WAYBILL'),
 		),
 		'pecom' => array(
-			array('mode' => 'label', 'label' => 'Печать наклеек'),
-			array('mode' => 'order', 'label' => 'Печать накладной'),
+			array('mode' => 'label', 'label' => 'STICKERS'),
+			array('mode' => 'order', 'label' => 'WAYBILL'),
 		),
 		'integral' => array(
-			array('mode' => 'order', 'label' => 'Печать накладной'),
-			array('mode' => 'act', 'label' => 'Акт приёма-передачи', 'danger' => true),
-			array('mode' => 'label', 'label' => 'Наклейки Zebra'),
-			array('mode' => 'label_A4', 'label' => 'Наклейки А4'),
+			array('mode' => 'order', 'label' => 'WAYBILL'),
+			array('mode' => 'act', 'label' => 'ACT', 'danger' => true),
+			array('mode' => 'label', 'label' => 'STICKERS_ZEBRA'),
+			array('mode' => 'label_A4', 'label' => 'STICKERS_A4'),
 		),
 		'yandex' => array(
-			array('mode' => 'barcodes', 'type' => 'one', 'label' => 'Печать наклеек: одна на страницу'),
-			array('mode' => 'barcodes', 'type' => 'many', 'label' => 'Печать наклеек: максимум на страницу'),
-			array('mode' => 'act', 'label' => 'Акт приёма-передачи', 'danger' => true),
+			array('mode' => 'barcodes', 'type' => 'one', 'label' => 'STICKERS_ONE'),
+			array('mode' => 'barcodes', 'type' => 'many', 'label' => 'STICKERS_MANY'),
+			array('mode' => 'act', 'label' => 'ACT', 'danger' => true),
 		),
 	);
 
 	// Служба доставки, для которой нет отдельного набора выше, получает один универсальный
 	// пункт (как у МойСклад: ветка else в unloadingprint.html.php).
 	const PRINT_FORM_BUTTONS_DEFAULT = array(
-		array('mode' => 'barcodes', 'label' => 'Печать штрихкодов'),
+		array('mode' => 'barcodes', 'label' => 'BARCODES'),
 	);
 
-	// Выбор формата бумаги — не все ТК его используют (см. typePaperPrint в UnloadingPrint.php МС).
+	// Выбор формата бумаги - не все ТК его используют (см. typePaperPrint в UnloadingPrint.php МС).
 	const PRINT_FORM_PAPER_TYPES = array(
 		'sdek' => array('A4', 'A5', 'A6'),
 		'dpd' => array('A5', 'A6'),

@@ -1,0 +1,22 @@
+<?
+$MESS["ESL_AD_TITLE"] = "Перерасчёт доставки";
+$MESS["ESL_AD_CLOSE"] = "Закрыть";
+$MESS["ESL_AD_INTRO"] = "Выберите населённый пункт и вариант доставки. Расчёт использует сохранённые товары заказа: несохранённые изменения на странице заказа будут потеряны.";
+$MESS["ESL_AD_SENDER"] = "Город отправления";
+$MESS["ESL_AD_CITY"] = "Населённый пункт";
+$MESS["ESL_AD_CITY_LOADING"] = "Поиск населённого пункта";
+$MESS["ESL_AD_ADDRESS"] = "Адрес для курьера";
+$MESS["ESL_AD_ADDRESS_PLACEHOLDER"] = "Улица, дом, квартира";
+$MESS["ESL_AD_STATUS_PICK_CITY"] = "Выберите населённый пункт из результатов поиска.";
+$MESS["ESL_AD_CITY_NOT_FOUND"] = "Населённые пункты не найдены.";
+$MESS["ESL_AD_CITY_SEARCH_ERROR"] = "Ошибка поиска населённого пункта.";
+$MESS["ESL_AD_NO_SERVICES"] = "Для выбранного населённого пункта нет доступной доставки.";
+$MESS["ESL_AD_WIDGET_ERROR"] = "Не удалось загрузить виджет. Закройте окно и повторите попытку.";
+$MESS["ESL_AD_RESTART"] = "Начать новый расчёт";
+$MESS["ESL_AD_CANCEL"] = "Отмена";
+$MESS["ESL_AD_APPLY"] = "Применить доставку";
+$MESS["ESL_AD_SELECTION"] = "#NAME#: #PRICE# руб. - #TARGET#. Стоимость будет зафиксирована в отгрузке заказа.";
+$MESS["ESL_AD_SELECTION_DOOR"] = "курьер";
+$MESS["ESL_AD_SELECTION_PICK_TERMINAL"] = "выберите пункт выдачи";
+$MESS["ESL_AD_ADDRESS_REQUIRED"] = "Укажите адрес курьерской доставки.";
+$MESS["ESL_AD_REQUEST_FAILED"] = "Не удалось выполнить запрос.";

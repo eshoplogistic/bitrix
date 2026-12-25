@@ -32,17 +32,29 @@ BX.namespace('EShopLogistic.Delivery.sale_order_ajax');
                 if (addressRequar.value && addressRequar.value !== '0') {
                     let locationFields = document.getElementById('eslogic-location-fields');
                     let locationIds = (locationFields && locationFields.value) ? locationFields.value.split(',').map(s => s.trim()) : [];
+                    // Порядок в настройке = приоритет: берём первое заполненное поле
+                    // (местоположение - по коду, текстовое - по названию города),
+                    // если заполненных нет - первое найденное текстовое поле на форме
+                    let firstFound = null;
+                    let picked = false;
                     const addressRequarArr = addressRequar.value.split(',')
                     addressRequarArr.forEach((val) => {
                         val = val.trim();
-                        // LOCATION-поля пропускаем — их обслуживает Bitrix сам
-                        if (locationIds.indexOf(val) !== -1) return;
                         let el = document.querySelector('[name=ORDER_PROP_'+val+']');
-                        if (typeof(el) != 'undefined' && el != null){
+                        if (picked || typeof(el) == 'undefined' || el == null) return;
+                        let isLocation = locationIds.indexOf(val) !== -1;
+                        if (!isLocation && !firstFound) firstFound = el;
+                        if (el.value && el.value.trim() !== '') {
+                            picked = true;
                             locationInput = el;
-                            isAddressName = true;
+                            isAddressName = !isLocation;
+                            if (isLocation) locationFieldId = val;
                         }
                     })
+                    if (!picked && firstFound) {
+                        locationInput = firstFound;
+                        isAddressName = true;
+                    }
                 }
             }
 
@@ -280,7 +292,7 @@ BX.namespace('EShopLogistic.Delivery.sale_order_ajax');
         var ids = addressRequar.value.split(',');
         ids.forEach(function(id) {
             id = id.trim();
-            // LOCATION-поля обслуживает Bitrix — не привязываем change listener
+            // LOCATION-поля обслуживает Bitrix - не привязываем change listener
             if (locationIds.indexOf(id) !== -1) return;
             var field = document.querySelector('[name="ORDER_PROP_' + id + '"]');
             if (field && !field.dataset.eslChangeBound) {

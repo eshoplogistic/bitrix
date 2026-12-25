@@ -1,0 +1,23 @@
+<?
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_ACCESS"] = "Нет доступа к заказу.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_UNLOADED"] = "Заказ уже выгружен в транспортную компанию. Перерасчёт недоступен.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_ONE_SHIPMENT"] = "Перерасчёт доступен для заказа с одной отгрузкой.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_NOT_ESL"] = "В заказе должна быть выбрана доставка eShopLogistic.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_SHIPPED"] = "Отгрузка уже отгружена. Перерасчёт недоступен.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_KEY"] = "Укажите ключ виджета в настройках модуля eShopLogistic для сайта заказа.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_CURRENCY"] = "Перерасчёт доступен только для заказов в рублях.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_NO_ITEMS"] = "В заказе нет товаров для доставки.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_EXPIRED"] = "Срок действия расчёта истёк. Нажмите «Начать новый расчёт» и выберите доставку заново.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_CHANGED"] = "Заказ изменился. Нажмите «Начать новый расчёт» и выберите доставку заново.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_METHOD"] = "Недопустимый метод виджета.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_SENDER"] = "Город отправления недоступен.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_NO_SELECTION"] = "Не выбрана доставка.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_BAD_DATA"] = "Неверные данные доставки.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_REPEAT"] = "Повторите выбор доставки для выбранного города.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_TARIFF"] = "Тариф устарел. Повторите расчёт.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_TERMINAL"] = "Выберите пункт выдачи.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_ADDRESS"] = "Укажите адрес курьерской доставки.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_PROFILE"] = "Для службы «#SERVICE#» нет активного профиля доставки в «Калькуляторе доставки eShopLogistic». Создайте или включите профиль и повторите выбор.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_ERROR_PVZ_PROPERTY"] = "У типа плательщика заказа нет свойства ESHOPLOGISTIC_PVZ - пункт выдачи сохранить некуда. Переустановите свойства модуля.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_WARNING_LOCATION"] = "Местоположение заказа не изменено: населённый пункт «#CITY#» не найден однозначно в справочнике местоположений Bitrix. Проверьте его вручную.";
+$MESS["ESHOP_LOGISTIC_ADMIN_DELIVERY_LOG_CHANGED"] = "Заказ #ORDER_ID#: доставка изменена менеджером: #OLD# -> #NEW# (#DETAILS#).";

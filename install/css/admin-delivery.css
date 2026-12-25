@@ -1,0 +1,176 @@
+/* Окно перерасчёта доставки заказа (install/js/admin-delivery.js) */
+.esl-admin-delivery-dialog {
+    width: min(1100px, 92vw);
+    max-height: 88vh;
+    overflow: auto;
+    box-sizing: border-box;
+    border: 0;
+    border-radius: 6px;
+    padding: 24px;
+    box-shadow: 0 12px 50px #0005;
+    font-size: 13px;
+    color: #333;
+}
+
+.esl-admin-delivery-dialog--error {
+    width: min(560px, 92vw);
+}
+
+.esl-admin-delivery-dialog::backdrop {
+    background: #0008;
+}
+
+.esl-admin-delivery-dialog .esl-ad-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e5e8ea;
+}
+
+.esl-admin-delivery-dialog .esl-ad-heading h2 {
+    margin: 0;
+    font-size: 18px;
+}
+
+.esl-admin-delivery-dialog .esl-ad-heading button {
+    border: 0;
+    background: none;
+    font-size: 28px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.esl-admin-delivery-dialog label {
+    display: block;
+    margin: 12px 0;
+}
+
+.esl-admin-delivery-dialog label[hidden] {
+    display: none;
+}
+
+.esl-admin-delivery-dialog input[type="search"],
+.esl-admin-delivery-dialog input[type="text"],
+.esl-admin-delivery-dialog select {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    height: 36px;
+    margin-top: 4px;
+}
+
+.esl-admin-delivery-dialog [data-results] button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    background: #fff;
+    border: 1px solid #ddd;
+    border-radius: 4px;
+    margin-bottom: 4px;
+    padding: 9px;
+    cursor: pointer;
+}
+
+.esl-admin-delivery-dialog [data-results] button:hover {
+    background: #f0f6fc;
+}
+
+.esl-admin-delivery-dialog [data-status] {
+    color: #50575e;
+}
+
+.esl-admin-delivery-dialog [data-selection] {
+    font-weight: 600;
+}
+
+.esl-admin-delivery-dialog [data-save-error],
+.esl-admin-delivery-dialog--error [role="alert"] {
+    color: #d63638;
+}
+
+.esl-admin-delivery-dialog .esl-ad-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid #e5e8ea;
+}
+
+.esl-admin-delivery-dialog .esl-ad-btn {
+    height: 40px;
+    padding: 0 16px;
+    border: 1px solid #2c5ee8;
+    border-radius: 4px;
+    background: #fff;
+    color: #2c5ee8;
+    font: inherit;
+    cursor: pointer;
+    transition: background-color .15s, border-color .15s, color .15s;
+}
+
+.esl-admin-delivery-dialog .esl-ad-btn:hover:not(:disabled) {
+    background: #eef3ff;
+}
+
+.esl-admin-delivery-dialog .esl-ad-btn:focus-visible {
+    outline: 2px solid #2c5ee8;
+    outline-offset: 2px;
+}
+
+.esl-admin-delivery-dialog .esl-ad-btn--primary {
+    background: #2c5ee8;
+    color: #fff;
+}
+
+.esl-admin-delivery-dialog .esl-ad-btn--primary:hover:not(:disabled) {
+    background: #1f4bc4;
+    border-color: #1f4bc4;
+}
+
+.esl-admin-delivery-dialog .esl-ad-btn:disabled {
+    background: #e5e8ea;
+    border-color: #e5e8ea;
+    color: #8a9199;
+    cursor: default;
+}
+
+.esl-admin-delivery-dialog .esl-ad-actions [hidden] {
+    display: none;
+}
+
+.esl-admin-delivery-dialog #eShopLogisticWidgetCart {
+    min-height: 100px;
+}
+
+.esl-admin-delivery-dialog .esl-ad-city-loading:not([hidden]) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0 12px;
+}
+
+.esl-admin-delivery-dialog .esl-ad-spinner {
+    width: 16px;
+    height: 16px;
+    box-sizing: border-box;
+    border: 2px solid #dcdcde;
+    border-top-color: #2271b1;
+    border-radius: 50%;
+    flex-shrink: 0;
+    animation: esl-ad-spin 0.8s linear infinite;
+}
+
+@keyframes esl-ad-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .esl-admin-delivery-dialog .esl-ad-spinner {
+        animation: none;
+    }
+}

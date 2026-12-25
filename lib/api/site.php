@@ -32,10 +32,10 @@ class Site
     private static $rawClientState;
 
     // getAuthStatus() и getSendPoint() кэшируют один и тот же ответ client/state под разными
-    // ключами (авторизация/баланс и город/список служб отправки — разные срезы одного и того же
+    // ключами (авторизация/баланс и город/список служб отправки - разные срезы одного и того же
     // JSON), поэтому при холодном кэше обоих на один рендер чекаута уходило два одинаковых
     // POST на api.esplc.ru вместо одного. Файловое кэширование каждого метода (TTL, поведение
-    // при неуспехе) не трогаем — только сам сетевой вызов теперь на запрос выполняется не более
+    // при неуспехе) не трогаем - только сам сетевой вызов теперь на запрос выполняется не более
     // одного раза.
     private static function fetchRawClientState()
     {
@@ -91,21 +91,25 @@ class Site
             return ($vars['sendpoint']);
         } elseif ($cache->startDataCache()) {
             $response = self::fetchRawClientState();
-            if($response['success'] && $response['data']['settings']['city_fias']) {
-                $result =  array(
+
+            if (!empty($response['success']) && !empty($response['data']['settings']['city_fias'])) {
+                $result = array(
                     'city_fias' => $response['data']['settings']['city_fias'],
-                    'city_name' => $response['data']['settings']['city_name'],
-                    'services'  => $response['data']['services']
+                    'city_name' => $response['data']['settings']['city_name'] ?? '',
+                    'services'  => $response['data']['services'] ?? array(),
                 );
-                $cache->endDataCache(array("sendpoint" => $result));
-            }
-            if(isset($response['http_status']) && $response['http_status'] == 200){
-                $result =  array(
-                    'services'  => $response['data']['services']
+            } elseif (isset($response['http_status']) && $response['http_status'] == 200) {
+                $result = array(
+                    'services' => $response['data']['services'] ?? array(),
                 );
-                $cache->endDataCache(array("sendpoint" => $result));
+            } else {
+                $cache->abortDataCache();
+                return array();
             }
+
+            $cache->endDataCache(array('sendpoint' => $result));
+            return $result;
         }
-        return $result;
+        return array();
     }
 }

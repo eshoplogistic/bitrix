@@ -1,92 +1,157 @@
-# Bitrix-eshoplogistic.delivery
+# eshoplogistic.delivery
 
+Модуль доставки для «1С-Битрикс: Управление сайтом», подключающий к модулю `sale` расчёт стоимости и сроков доставки через несколько транспортных компаний в рамках единой интеграции с сервисом [eShopLogistic](https://eshoplogistic.ru).
 
+## Возможности
 
-## Getting started
+- Расчёт стоимости и сроков доставки «до двери» и «до пункта выдачи» одновременно по нескольким ТК: СДЭК, DPD, Почта России, IML, Деловые Линии, ПЭК, Dostavista, PickPoint, 5Post, Яндекс.Доставка, СберЛогистика, Байкал Сервис, Vozovoz, Grastin, Halva, Kit, Logsis, Magnit, Energija, Zde и др. (см. `lib/profile/`).
+- Виджет и кнопка выбора пункта выдачи заказа (ПВЗ) на карте - компоненты `eshoplogistic:widget_easy` и `eshoplogistic:button`.
+- Автоматическое определение города покупателя и сравнение соответствия городов (`lib/helpers/comparisoncities.php`, `lib/helpers/locationhandler.php`).
+- Хранение выбранного ПВЗ, полного адреса и данных ТК в свойствах заказа (`ESHOPLOGISTIC_PVZ`, `ESHOPLOGISTIC_FULL_ADDRESS`, `ESHOPLOGISTIC_SHIPPING_METHODS`, `ESHOPLOGISTIC_CHOSE_FRAME`).
+- Несколько городов отправки: список городов задаётся в настройках модуля («Города отправки»), а в параметрах профиля доставки выбирается «Город-отправитель». Несколько профилей одной ТК с разными городами показывают покупателю стоимость из каждого города (`lib/helpers/sendercities.php`). В режиме корзинного виджета город отправки выбирает покупатель в окне виджета (как в МойСклад); выбор сохраняется в `ESHOPLOGISTIC_SHIPPING_METHODS.sender_fias`. Город уходит в запрос расчёта как `orderData['from']` (FIAS).
+- Выгрузка заказов в ТК и работа со статусами отправлений: создание, проверка, обновление и очистка статуса, печать документов (`lib/view/unloading/`).
+- Дополнительные услуги и настраиваемые габариты/размеры отправлений (`lib/view/settings/`).
+- Фоновые агенты: очистка кеша тарифов (`Agent\CacheHandler`) и периодическое обновление статусов выгрузки (`Agent\UnloadingHandler`).
+- AJAX-контроллер (`Controller\AjaxHandler`) для получения списка ПВЗ, города по умолчанию и данных виджета на фронте.
+- Логирование обращений к API служб доставки (`lib/logger/logger.php`).
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+## Требования
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+- «1С-Битрикс: Управление сайтом», модуль `main` версии не ниже `16.00.28`.
+- Установленный и активный модуль `sale`.
+- Доступ в интернет с сервера к API eShopLogistic и API подключаемых транспортных компаний.
 
-## Add your files
+## Установка
 
-- [ ] [Create](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#create-a-file) or [upload](https://docs.gitlab.com/ee/user/project/repository/web_editor.html#upload-a-file) files
-- [ ] [Add files using the command line](https://docs.gitlab.com/ee/gitlab-basics/add-file.html#add-a-file-using-the-command-line) or push an existing Git repository with the following command:
+1. Скопировать модуль в `/bitrix/modules/eshoplogistic.delivery/`.
+2. В административной панели: **Настройки → Настройки продукта → Модули** → найти «Расчет доставки: Почта, СДЭК, DPD, Ozon Rocket, PickPoint, IML, Деловые Линии, ПЭК и др.» → **Установить**.
+3. При установке модуль:
+   - создаёт свойства заказа, перечисленные выше;
+   - регистрирует обработчики событий модуля `sale` (расчёт способов доставки, обработка свойств заказа, письма с данными о доставке) и модуля `main` (пункт контекстного меню в карточке заказа);
+   - копирует компоненты, JS/CSS и административные страницы (`InstallFiles`);
+   - регистрирует агенты очистки кеша и обновления статусов выгрузки.
+4. Настроить учётные данные и параметры интеграции на странице настроек модуля (`options.php`): API-ключи транспортных компаний, город отправления, габариты по умолчанию, кеширование тарифов и т. д.
+5. В настройках способов доставки заказа (**Магазин → Настройки → Способы доставки**) добавить и настроить нужные профили ТК (двери/терминалы) из `lib/profile/`.
+
+## Структура модуля
 
 ```
-cd existing_repo
-git remote add origin http://62.113.109.117/eshoplogistic/bitrix-eshoplogistic.delivery.git
-git branch -M main
-git push -uf origin main
+install/            установочные файлы: компоненты, JS/CSS, административные страницы
+lang/ru/            локализация (русский)
+lib/
+  agent/            фоновые агенты (кеш, обновление статусов)
+  api/               клиенты для обращения к API ТК и сервиса eShopLogistic
+  controller/        AJAX-контроллер для фронтенда
+  engine/            инициализация служб доставки в модуле sale
+  event/             обработчики событий sale/main
+  helpers/           вспомогательная логика: адреса, габариты, локации, экспорт и др.
+  logger/            логирование запросов к внешним API
+  profile/           профили служб доставки (дверь/терминал) для каждой ТК
+  view/settings/     административные страницы настроек (доп. услуги, габариты, поиск терминалов)
+  view/unloading/    административные страницы выгрузки заказов в ТК
+options.php          страница настроек модуля в админке
 ```
 
-## Integrate with your tools
+## Расширение через события
 
-- [ ] [Set up project integrations](http://62.113.109.117/eshoplogistic/bitrix-eshoplogistic.delivery/-/settings/integrations)
+Модуль публикует собственные события, которые позволяют разработчику скорректировать данные заказа перед их отправкой во внешний API - без правки кода самого модуля. Подписка оформляется как на обычное событие Битрикс, через `EventManager::addEventHandler()`, обычно в `init.php` кастомного/локального модуля проекта.
 
-## Collaborate with your team
+Идентификатор модуля и имена событий заданы константами `Eshoplogistic\Delivery\Config::MODULE_ID`, `Config::EVENT_BEFORE_CALCULATE` и `Config::EVENT_BEFORE_EXPORT`.
 
-- [ ] [Invite team members and collaborators](https://docs.gitlab.com/ee/user/project/members/)
-- [ ] [Create a new merge request](https://docs.gitlab.com/ee/user/project/merge_requests/creating_merge_requests.html)
-- [ ] [Automatically close issues from merge requests](https://docs.gitlab.com/ee/user/project/issues/managing_issues.html#closing-issues-automatically)
-- [ ] [Enable merge request approvals](https://docs.gitlab.com/ee/user/project/merge_requests/approvals/)
-- [ ] [Automatically merge when pipeline succeeds](https://docs.gitlab.com/ee/user/project/merge_requests/merge_when_pipeline_succeeds.html)
+### `onBeforeCalculate` - перед расчётом стоимости/сроков доставки
 
-## Test and Deploy
+Вызывается в `CalculateHandler::getDefaultCalculateDelivery()` перед обращением к API ТК за расчётом тарифа, когда состав заказа и адрес получения уже сформированы модулем.
 
-Use the built-in continuous integration in GitLab.
+Регистрация обработчика:
 
-- [ ] [Get started with GitLab CI/CD](https://docs.gitlab.com/ee/ci/quick_start/index.html)
-- [ ] [Analyze your code for known vulnerabilities with Static Application Security Testing(SAST)](https://docs.gitlab.com/ee/user/application_security/sast/)
-- [ ] [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/ee/topics/autodevops/requirements.html)
-- [ ] [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/ee/user/clusters/agent/)
-- [ ] [Set up protected environments](https://docs.gitlab.com/ee/ci/environments/protected_environments.html)
+```php
+use Bitrix\Main\EventManager;
+use Eshoplogistic\Delivery\Config;
 
-***
+EventManager::getInstance()->addEventHandler(
+    Config::MODULE_ID,
+    Config::EVENT_BEFORE_CALCULATE,
+    ['MyDeliveryHandlers', 'onBeforeCalculate']
+);
+```
 
-# Editing this README
+Обработчик:
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!).  Thank you to [makeareadme.com](https://www.makeareadme.com/) for this template.
+```php
+use Bitrix\Main\EventResult;
 
-## Suggestions for a good README
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+class MyDeliveryHandlers
+{
+    public static function onBeforeCalculate(\Bitrix\Main\Event $event): EventResult
+    {
+        $params = $event->getParameters();
+        $order = $params['order'];
+        $to = $params['to'];
+        $orderData = $params['orderData'];
 
-## Name
-Choose a self-explaining name for your project.
+        // Пример: если в заказе есть тяжёлый товар, скорректировать вес в запросе к ТК
+        $orderData['offers'][0]['weight'] = 25000; // граммы
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+        return new EventResult(
+            EventResult::SUCCESS,
+            [
+                'to' => $to,               // адрес/пункт назначения расчёта
+                'orderData' => $orderData, // состав заказа, отправляемый в запрос расчёта
+            ]
+        );
+    }
+}
+```
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+Изменить результат расчёта можно, только вернув `EventResult::SUCCESS` с параметрами `to` и/или `orderData` - именно эти два значения модуль подхватит и использует вместо своих. Любые другие ключи в результате игнорируются. Если ни один обработчик не вернул `SUCCESS`, данные уходят в API без изменений.
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+### `onBeforeExport` - перед выгрузкой заказа в ТК
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+Вызывается в `Unloading::prepareFields()` (`lib/event/unloading.php`) перед отправкой сформированного запроса на создание отправления - когда все поля (`places`, `receiver`, `sender`, `delivery` и т. д.) уже собраны из формы выгрузки и настроек модуля.
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+Регистрация обработчика:
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+```php
+use Bitrix\Main\EventManager;
+use Eshoplogistic\Delivery\Config;
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+EventManager::getInstance()->addEventHandler(
+    Config::MODULE_ID,
+    Config::EVENT_BEFORE_EXPORT,
+    ['MyDeliveryHandlers', 'onBeforeExport']
+);
+```
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+Обработчик:
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+```php
+use Bitrix\Main\EventResult;
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
+class MyDeliveryHandlers
+{
+    public static function onBeforeExport(\Bitrix\Main\Event $event): EventResult
+    {
+        $params = $event->getParameters();
+        $order = $params['order'];
+        $fields = $params['fields'];
 
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
+        // Пример: если у ТК нет настройки комментария, взять его из заказа
+        if (empty($fields['order']['comment']) && $order) {
+            $fields['order']['comment'] = $order->getField('USER_DESCRIPTION');
+        }
 
-## License
-For open source projects, say how it is licensed.
+        return new EventResult(EventResult::SUCCESS, ['fields' => $fields]);
+    }
+}
+```
+Чтобы изменить итоговый запрос, верните `EventResult::SUCCESS` с параметром `fields`, содержащим полный (не частичный) массив данных для выгрузки - модуль полностью заменит `fields` на то, что вы вернули. Изменения полей `fields` (кроме `key`) попадают в лог модуля (**Настройки → Журнал событий** или встроенный логгер модуля) с пометкой `EVENT_BEFORE_EXPORT`, что удобно для отладки обработчика.
 
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+### Общие замечания
+
+- Обработчики можно регистрировать сразу для нескольких событий и подключать через `init.php` любого модуля проекта (в т. ч. `main` через `local/php_interface/init.php`).
+- Если обработчик не должен ничего менять - просто не подписывайтесь на событие или возвращайте `EventResult::ERROR`/`EventResult::UNDEFINED`, тогда его результат будет проигнорирован модулем.
+- Оба события - синхронные, вызываются в момент запроса пользователя (расчёт доставки в корзине/оформлении заказа или выгрузка заказа администратором), поэтому не стоит выполнять в обработчиках длительные операции - это увеличит время ответа.
+
+## Автор
+
+[eShopLogistic](https://eshoplogistic.ru)

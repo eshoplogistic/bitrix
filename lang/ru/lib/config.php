@@ -9,8 +9,6 @@ $MESS["ESHOP_LOGISTIC_PROFILELIST_DELLINE_DOOR"] = "Деловые линии: �
 $MESS["ESHOP_LOGISTIC_PROFILELIST_DELLINE_TERMINAL"] = "Деловые линии: доставка до пункта выдачи";
 $MESS["ESHOP_LOGISTIC_PROFILELIST_DPD_DOOR"] = "DPD: доставка курьером";
 $MESS["ESHOP_LOGISTIC_PROFILELIST_DPD_TERMINAL"] = "DPD: доставка до пункта выдачи";
-$MESS["ESHOP_LOGISTIC_PROFILELIST_GTD_DOOR"] = "КИТ: доставка курьером (Для первой версии api)";
-$MESS["ESHOP_LOGISTIC_PROFILELIST_GTD_TERMINAL"] = "КИТ: доставка до пункта выдачи (Для первой версии api)";
 $MESS["ESHOP_LOGISTIC_PROFILELIST_IML_DOOR"] = "IML: доставка курьером";
 $MESS["ESHOP_LOGISTIC_PROFILELIST_IML_TERMINAL"] = "IML: доставка до пункта выдачи";
 $MESS["ESHOP_LOGISTIC_PROFILELIST_PECOM_DOOR"] = "ПЭК: доставка курьером";
@@ -45,5 +43,8 @@ $MESS["ESHOP_LOGISTIC_PROFILELIST_MAGNIT_TERMINAL"] = "Магнит Пост: д
 
 $MESS["ESHOP_LOGISTIC_DELIVERY_PRICE_ERROR"] = "Ошибка расчета стоимости доставки.";
 $MESS["ESHOP_LOGISTIC_DELIVERY_LOCATION_ERROR"] = "В данном населенном пункте отсутствует возможность доставки.";
-$MESS["ESHOP_LOGISTIC_DELIVERY_DATA_ERROR"] = "ВОшибка получения данных доставки.";
-?>
+$MESS["ESHOP_LOGISTIC_DELIVERY_STOCK_ERROR"] = "Товаров из заказа нет на складе, который обслуживает ваш город.";
+$MESS["ESHOP_LOGISTIC_DELIVERY_DATA_ERROR"] = "Ошибка получения данных доставки.";
+
+$MESS["ESHOP_LOGISTIC_PROFILELIST_INTEGRAL_DOOR"] = "Интеграл, доставка курьером";
+$MESS["ESHOP_LOGISTIC_PROFILELIST_INTEGRAL_TERMINAL"] = "Интеграл, доставка до пункта выдачи";

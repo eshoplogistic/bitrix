@@ -1,6 +1,7 @@
 <?php
 
-use Bitrix\Main\Loader,
+use Bitrix\Main\Config\Option,
+    Bitrix\Main\Loader,
     Eshoplogistic\Delivery\Event\Unloading,
     Eshoplogistic\Delivery\Config,
     Eshoplogistic\Delivery\Helpers\ShippingHelper;
@@ -25,9 +26,9 @@ if ($ID <= 0) {
 
 $unloading = new Unloading();
 
-// POST: возвращает только фрагмент результата (ссылку или ошибку) — кнопки на странице
+// POST: возвращает только фрагмент результата (ссылку или ошибку) - кнопки на странице
 // не перерисовываются, чтобы можно было сразу запросить следующую форму без переоткрытия
-// диалога (портировано из МойСклад: printResult — отдельная панель под кнопками).
+// диалога (портировано из МойСклад: printResult - отдельная панель под кнопками).
 if ($request->isPost()) {
     if (!check_bitrix_sessid()) {
         die('Access denied');
@@ -62,6 +63,17 @@ $deliveryId = $orderData ? $unloading->getDeliveryId($ID) : null;
 $printSupported = $deliveryId ? $unloading->isPrintSupportedAtCarrier($ID) : false;
 $buttons = $deliveryId ? Config::getPrintFormButtons($deliveryId) : [];
 $paperTypes = $deliveryId ? (Config::PRINT_FORM_PAPER_TYPES[$deliveryId] ?? []) : [];
+$paperDefault = $paperTypes ? Option::get(Config::MODULE_ID, 'print-paper-' . $deliveryId) : '';
+$preferredLabelCount = $deliveryId === 'yandex' ? Option::get(Config::MODULE_ID, 'print-count-yandex') : '';
+if (in_array($preferredLabelCount, ['one', 'many'], true)) {
+    foreach ($buttons as $index => $button) {
+        if (($button['type'] ?? '') === $preferredLabelCount) {
+            unset($buttons[$index]);
+            array_unshift($buttons, $button);
+            break;
+        }
+    }
+}
 $sessid = bitrix_sessid();
 ?>
 <?= \CUtil::InitJSCore(['dialog_lib'], true) ?>
@@ -81,7 +93,7 @@ $sessid = bitrix_sessid();
                     <select id="esl-print-paper">
                         <option value=""><?= GetMessage("ESHOP_LOGISTIC_UNLOADING_PRINT_PAPER_EMPTY") ?></option>
                         <?php foreach ($paperTypes as $paperValue): ?>
-                            <option value="<?= htmlspecialcharsbx($paperValue) ?>"><?= htmlspecialcharsbx($paperValue) ?></option>
+                            <option value="<?= htmlspecialcharsbx($paperValue) ?>"<?= $paperValue === $paperDefault ? ' selected' : '' ?>><?= htmlspecialcharsbx($paperValue) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </label>
@@ -94,7 +106,7 @@ $sessid = bitrix_sessid();
                         data-mode="<?= htmlspecialcharsbx($button['mode']) ?>"
                         data-type="<?= htmlspecialcharsbx($button['type'] ?? '') ?>"
                         onclick="eslPrintSubmit(this)">
-                    <?= htmlspecialcharsbx($button['label']) ?>
+                    <?= htmlspecialcharsbx(GetMessage('ESHOP_LOGISTIC_UNLOADING_PRINT_FORM_' . $button['label'])) ?>
                 </button>
             <?php endforeach; ?>
         </div>

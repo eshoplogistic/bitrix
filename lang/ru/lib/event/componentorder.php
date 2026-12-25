@@ -15,4 +15,9 @@ $MESS["ESHOP_LOGISTIC_CITY_NOT_FOUND"] = "Город не найден. Пров
 $MESS["ESHOP_LOGISTIC_SERVICE_NOT_CONFIGURED"] = "Выбранный способ доставки недоступен. Пожалуйста, выберите другой.";
 $MESS["ESHOP_LOGISTIC_PER_DAY"] = "день";
 $MESS["ESHOP_LOGISTIC_WIDGET_CALC_ERROR"] = "Ошибка при расчёте стоимости доставки. Пожалуйста, попробуйте изменить адрес.";
+$MESS["ESHOP_LOGISTIC_ADDRESS_FULL_BUTTON"] = "ОК";
+$MESS["ESHOP_LOGISTIC_WIDGET_SENDER_CITY_DEFAULT"] = "Основной склад";
+$MESS["ESHOP_LOGISTIC_ADDRESS_FULL_EMPTY"] = "Укажите адрес доставки для курьера Dostavista: улица и дом";
+$MESS["ESHOP_LOGISTIC_PVZ_ADDRESS_NOT_SELECTED"] = "Пункт выдачи не выбран";
+$MESS["ESHOP_LOGISTIC_TOTAL_DELIVERY_NOT_SELECTED"] = "не выбрана";
 ?>

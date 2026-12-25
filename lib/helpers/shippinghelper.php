@@ -21,7 +21,7 @@ class ShippingHelper
 
         $idWithoutPrefix = explode(Config::DELIVERY_CODE, $methodId)[1];
 
-        $explodeMethod = explode('_', $idWithoutPrefix)[1];
+        $explodeMethod = explode('_', $idWithoutPrefix)[1] ?? null;
 
         if($explodeMethod == 'term')
             $explodeMethod = 'terminal';
@@ -46,7 +46,7 @@ class ShippingHelper
             'current' => false,
             'adress_required' => false,
         );
-        $idWithoutPrefix = explode(Config::DELIVERY_CODE, $shipping_method)[1];
+        $idWithoutPrefix = explode(Config::DELIVERY_CODE, $shipping_method)[1] ?? '';
         $idWithoutPrefix =  explode('_', $idWithoutPrefix)[0];
         $nameCurrectDelivery = $shipping_method;
         if($idWithoutPrefix)
@@ -62,32 +62,18 @@ class ShippingHelper
         return $result;
     }
 
+    /** Коды служб, для которых доступна выгрузка заказа (и автовыгрузка) */
+    const UNLOADING_CODES = array(
+        'sberlogistics', 'fivepost', 'boxberry', 'yandex', 'sdek', 'delline', 'halva',
+        'kit', 'postrf', 'pecom', 'magnit', 'baikal', 'dpd', 'integral', 'pochtalion',
+    );
+
     public function checkUnloadingDelivery($name)
     {
-        $nameList = array(
-            'СберЛогистика'   => 'sberlogistics',
-            '5POST'           => 'fivepost',
-            'Boxberry'        => 'boxberry',
-            'Яндекс.Доставка' => 'yandex',
-            'СДЭК'            => 'sdek',
-            'Деловые линии'   => 'delline',
-            'Халва'           => 'halva',
-            'Kit'             => 'kit',
-            'Почта России'    => 'postrf',
-            'ПЭК'             => 'pecom',
-            'Магнит Пост'     => 'magnit',
-            'Байкал Сервис'   => 'baikal',
-            'DPD'             => 'dpd',
-            'Фулфилмент-оператор «Почтальон»'   => 'pochtalion',
-        );
-
-        foreach ( $nameList as $key => $value ) {
-            if (mb_strtolower($name) == mb_strtolower($value)) {
-                return true;
-            }
-        }
-
-        return  false;
+        // Коды служб, для которых доступна выгрузка заказа. Раньше это был массив
+        // "Название => код", но сравнивались только коды, а кириллические ключи ломались
+        // на UTF-8 сайтах (пакет в cp1251, вне lang/ Маркетплейс его не перекодирует).
+        return in_array(mb_strtolower((string)$name), self::UNLOADING_CODES, true);
     }
 
 }

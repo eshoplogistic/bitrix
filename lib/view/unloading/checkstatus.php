@@ -38,23 +38,48 @@ foreach ($propertyCollection as $propertyItem) {
 
 $unloading = new Unloading();
 $status = $unloading->infoOrder($ID);
+// Заявка ждала подтверждения ТК (ПЭК) - подтверждение пришло, снимаем флаг и сохраняем номер/статус.
+// Это изменение заказа: только для права W на sale и с sessid (ссылка диалога в
+// Unloading::OrderDetailAdminContextMenuShow его передаёт). С правом R диалог только показывает
+// статус, флаг снимет менеджер с правом W или агент UnloadingHandler.
+if ($SALE_RIGHT === 'W' && check_bitrix_sessid() && is_array($status['data'] ?? null) && Unloading::isExportConfirmed($status['data']) && $unloading->getPendingConfirmation($ID)) {
+    $unloading->clearPendingConfirmation($ID);
+    $unloading->saveStatusAnswer($ID, $status['data']);
+}
 
 // Сбор данных для отображения
 $isError = false;
 $errorMessage = '';
 $rows = [];
 
+// Ошибки ТК (например, DPD) приходят в data.errors, errors или state.errors - показываем
+// их текст вместо пустого статуса (WP 3.2.12).
+$statusErrors = array_merge(
+    (array)($status['data']['errors'] ?? []),
+    (array)($status['errors'] ?? []),
+    (array)($status['data']['state']['errors'] ?? [])
+);
+$statusErrorMessages = [];
+array_walk_recursive($statusErrors, static function ($value) use (&$statusErrorMessages) {
+    if (is_scalar($value) && trim((string)$value) !== '') {
+        $statusErrorMessages[] = (string)$value;
+    }
+});
+
 if (isset($status['data']['messages'])) {
     $isError = true;
     $errorMessage = $status['data']['messages'];
+} elseif ($statusErrorMessages) {
+    $isError = true;
+    $errorMessage = implode(' · ', array_unique($statusErrorMessages));
 } elseif (!isset($status['data'])) {
     $isError = true;
     $errorMessage = Loc::GetMessage("ESHOP_LOGISTIC_VIEW_CHECKSTATUS_ERROR");
 }
 
 // Для служб с асинхронным подтверждением (например, ПЭК) отсутствие данных сразу
-// после выгрузки — это ожидаемое состояние, а не ошибка.
-if ($isError && !empty($shippingMethods['pending_confirmation'])) {
+// после выгрузки - это ожидаемое состояние, а не ошибка.
+if ($isError && !$statusErrorMessages && !empty($shippingMethods['pending_confirmation'])) {
     $isError = false;
     $rows[] = [Loc::GetMessage("ESHOP_LOGISTIC_VIEW_CHECKSTATUS_INFO_NOW"), Loc::GetMessage("ESHOP_LOGISTIC_VIEW_CHECKSTATUS_PENDING")];
 }

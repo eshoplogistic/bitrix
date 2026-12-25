@@ -83,6 +83,16 @@ $MESS["ESHOP_LOGISTIC_HELPERS_LEGAL_TYPE_BAIKAL"] = array(
     2   => 'Физическое лицо',
 );
 
+$MESS["ESHOP_LOGISTIC_HELPERS_SENDER_TYPE_BAIKAL"] = array(
+    1   => 'Физическое лицо',
+    5   => 'ООО',
+    6   => 'ОАО',
+    7   => 'ЗАО',
+    8   => 'ПАО',
+    9   => 'ИП',
+    12  => 'АО',
+);
+
 $MESS["ESHOP_LOGISTIC_HELPERS_TYPE_BAIKAL_1"] = array(
     1   => 'Физическое лицо',
     5   => 'ООО',
@@ -94,7 +104,7 @@ $MESS["ESHOP_LOGISTIC_HELPERS_EXPORT_PAYER_SENDER"] = 'Отправитель';
 $MESS["ESHOP_LOGISTIC_HELPERS_EXPORT_PAYER_RECEIVER"] = 'Получатель';
 
 // Подписи полей выгрузки заказа для конкретных ТК (см. lib/view/unloading/form.php,
-// eslFieldLabel()) — у МС одно и то же имя поля ("type", "inn", "company"...) подписано
+// eslFieldLabel()) - у МС одно и то же имя поля ("type", "inn", "company"...) подписано
 // по-разному в разных службах, общей ADDFIELDS_<name> для всех случаев недостаточно.
 $MESS["ADDFIELDS_TYPE_BOXBERRY"] = 'Тип отправления';
 $MESS["ADDFIELDS_TYPE_SDEK"] = 'Тип заказа';
@@ -128,3 +138,45 @@ $MESS["ESHOP_LOGISTIC_HELPERS_PRODUCE_TIME_DPD"] = array(
     '13-18' => '13-18',
 );
 $MESS["ESHOP_LOGISTIC_HELPERS_EXPORT_PAYER_THIRD"] = 'Заказчик перевозки';
+$MESS["ESHOP_LOGISTIC_HELPERS_EXPORT_DELLINE_FORM_OOO"] = "ООО";
+$MESS["ESHOP_LOGISTIC_HELPERS_EXPORT_DELLINE_FORM_IP"] = "ИП";
+$MESS["ESHOP_LOGISTIC_HELPERS_EXPORT_DELLINE_FORM_OAO"] = "ОАО";
+$MESS["ESHOP_LOGISTIC_HELPERS_EXPORT_DELLINE_FORM_ZAO"] = "ЗАО";
+$MESS["ESHOP_LOGISTIC_HELPERS_EXPORT_DELLINE_FORM_MU"] = "МУ";
+$MESS["ESHOP_LOGISTIC_HELPERS_EXPORT_DELLINE_FORM_GK"] = "ГК";
+$MESS["ESHOP_LOGISTIC_HELPERS_EXPORT_DELLINE_FORM_OF"] = "ОФ";
+$MESS["ESHOP_LOGISTIC_HELPERS_EXPORT_DELLINE_FORM_TOO"] = "ТОО";
+$MESS["ESHOP_LOGISTIC_HELPERS_EXPORT_DELLINE_FORM_AO"] = "АО";
+
+$MESS["ESHOP_LOGISTIC_HELPERS_RECEIVER_TYPES"] = [
+    1 => 'Физическое лицо',
+    3 => 'Юридическое лицо',
+    2 => 'ИП',
+];
+$MESS["ESHOP_LOGISTIC_HELPERS_SELECT_NONE"] = '- Не выбрано -';
+$MESS["ESHOP_LOGISTIC_HELPERS_INTEGRAL_SDEK"] = 'СДЭК';
+$MESS["ESHOP_LOGISTIC_HELPERS_INTEGRAL_FIVEPOST"] = '5POST';
+$MESS["ESHOP_LOGISTIC_HELPERS_INTEGRAL_YANDEX"] = 'Яндекс.Доставка';
+$MESS["ESHOP_LOGISTIC_HELPERS_INTEGRAL_POSTRF"] = 'Почта России';
+$MESS["ADDFIELDS_RECEIVER_TYPE"] = 'Тип получателя';
+$MESS["ADDFIELDS_RECEIVER_OPF"] = 'ОПФ получателя (для юр. лиц)';
+
+$MESS["ESHOP_LOGISTIC_HELPERS_TARIFF"] = "Тариф";
+$MESS["ESHOP_LOGISTIC_HELPERS_PECOM_SENDER_DOCUMENTS"] = [
+    'passport' => 'Паспорт гражданина РФ',
+    'driving_licence' => 'Водительское удостоверение',
+    'foreign_passport' => 'Заграничный паспорт',
+];
+$MESS["ADDFIELDS_PECOM_SENDER_ENTITY"] = "Тип отправителя";
+$MESS["ADDFIELDS_PECOM_SENDER_FIRST_NAME"] = "Имя отправителя";
+$MESS["ADDFIELDS_PECOM_BIRTH_DATE"] = "Дата рождения получателя";
+$MESS["ADDFIELDS_PECOM_ISSUER"] = "Кем выдан документ получателя";
+$MESS["ADDFIELDS_FORM_DELLINE"] = "ОПФ организации";
+$MESS["ADDFIELDS_CONTACT_DELLINE"] = "Имя контактного лица";
+$MESS["ADDFIELDS_PHONE_DELLINE"] = "Телефон контактного лица";
+$MESS["ADDFIELDS_RECEIVER_OPF_DELLINE"] = "ОПФ получателя";
+$MESS["ADDFIELDS_DOCUMENT_TYPE_DELLINE"] = "Тип документа";
+$MESS["ADDFIELDS_COMPANY_PECOM_RECEIVER"] = "Наименование компании получателя";
+$MESS["ADDFIELDS_PICKUP_DATE_BAIKAL"] = "Дата забора груза";
+$MESS["ADDFIELDS_PICKUP_COMMENT_BAIKAL"] = "Комментарий к забору груза";
+$MESS["ADDFIELDS_ADDRESS_COMMENT_BAIKAL"] = "Комментарий к адресу";

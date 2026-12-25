@@ -10,7 +10,7 @@ require_once($_SERVER["DOCUMENT_ROOT"] . "/bitrix/modules/main/include/prolog_ad
 
 Loader::includeModule("eshoplogistic.delivery");
 IncludeModuleLangFile(__FILE__);
-// Названия групп ("Упаковка"/"Груз"/...) определены в лейауте формы выгрузки — переиспользуем
+// Названия групп ("Упаковка"/"Груз"/...) определены в лейауте формы выгрузки - переиспользуем
 // тот же лейбл-набор ADDITIONAL_FIELDS вместо дублирования строк в отдельном lang-файле.
 Loc::loadMessages($_SERVER['DOCUMENT_ROOT'] . '/bitrix/modules/eshoplogistic.delivery/lib/view/unloading/form.php');
 
@@ -42,7 +42,7 @@ if ($request->isPost()) {
 
     // Тип поля (число/чекбокс) берём из того же API-ответа, что рисует форму, а не
     // угадываем по присланному значению: отмеченный чекбокс шлёт "on", и это легко
-    // спутать с числовым полем (приведение (int)"on" молча даёт 0 — предыдущий баг).
+    // спутать с числовым полем (приведение (int)"on" молча даёт 0 - предыдущий баг).
     // Полный список кодов нужен и для того, чтобы явно сохранить "выключено" для
     // чекбоксов, которых нет среди $complement при POST (иначе не отличить "снял"
     // от "никогда не было").
@@ -79,7 +79,7 @@ $additionalFieldsRu = GetMessage("ADDITIONAL_FIELDS");
     <?php endif; ?>
 
     <?php if (isset($additionalFields['data']) && $additionalFields['data']): ?>
-        <form id="esl-addfield-form" method="POST" action="<?= $APPLICATION->GetCurPage() ?>?service=<?= urlencode($service) ?>">
+        <form id="esl-addfield-form" method="POST" action="<?= htmlspecialcharsbx($APPLICATION->GetCurPage()) ?>?service=<?= urlencode($service) ?>">
             <?= bitrix_sessid_post() ?>
             <?php foreach ($additionalFields['data'] as $groupKey => $group): ?>
                 <div class="esl-addfield-group">
@@ -107,12 +107,12 @@ $additionalFieldsRu = GetMessage("ADDITIONAL_FIELDS");
             <?php endforeach; ?>
             <?php
             // BX.CAdminDialog перехватывает submit формы только если диалог создан с
-            // параметром buttons — у нас его нет, поэтому обычный submit/type=submit
+            // параметром buttons - у нас его нет, поэтому обычный submit/type=submit
             // пробивает диалог и уводит на голую страницу без оформления админки. Сохраняем
             // вручную через XHR - eslAddFieldSubmit() определена в unloading-dialog.js,
             // подключённом выше через dialog_lib (CUtil::InitJSCore) - он выполняется один
             // раз при начальной загрузке диалога; <script>, вставленные через outerHTML при
-            // повторном сохранении, браузер не выполняет — поэтому саму функцию сюда
+            // повторном сохранении, браузер не выполняет - поэтому саму функцию сюда
             // вставлять нельзя.
             ?>
             <button type="button" class="esl-addfield-submit" onclick="eslAddFieldSubmit(this)"><?= GetMessage("ESHOP_LOGISTIC_SETTINGS_ADDFIELD_SAVE_BUTTON") ?></button>

@@ -18,6 +18,7 @@ use Eshoplogistic\Delivery\Event\Unloading;
 use Eshoplogistic\Delivery\Helpers\OrderHandler;
 use Eshoplogistic\Delivery\Api\Search;
 use Eshoplogistic\Delivery\Helpers\LocationHandler;
+use Eshoplogistic\Delivery\Helpers\Client;
 
 Loader::includeModule('sale');
 
@@ -49,7 +50,37 @@ class AjaxHandler extends Controller
                 'prefilters' => []
             ],
             'widgetData' => [
-                'prefilters' => [],
+                // Анонимный read-only прокси: только методы из WIDGET_ALLOWED_METHODS (без
+                // widget/send) и только с ключом, выданным сессии (isIssuedWidgetKey) -
+                // Authentication невозможен (виджет вызывается неавторизованными посетителями
+                // витрины), но CSRF-токен добавлен: componentorder.php кладёт bitrix_sessid()
+                // прямо в URL data-controller (?sessid=...), который виджет использует как есть
+                // для своих запросов, поэтому запрос всегда несёт валидный токен текущей сессии.
+                'prefilters' => [
+                    new Csrf(),
+                    new HttpMethod([HttpMethod::METHOD_POST]),
+                ],
+            ],
+            'searchSenderCity' => [
+                'prefilters' => [
+                    new Authentication(),
+                    new Csrf(),
+                    new HttpMethod([HttpMethod::METHOD_POST]),
+                ],
+            ],
+            'searchStockLocation' => [
+                'prefilters' => [
+                    new Authentication(),
+                    new Csrf(),
+                    new HttpMethod([HttpMethod::METHOD_POST]),
+                ],
+            ],
+            'searchFreight' => [
+                'prefilters' => [
+                    new Authentication(),
+                    new Csrf(),
+                    new HttpMethod([HttpMethod::METHOD_POST]),
+                ],
             ],
             'unloadingForm' => [
                 'prefilters' => [
@@ -57,7 +88,14 @@ class AjaxHandler extends Controller
                     new Csrf(),
                     new HttpMethod([HttpMethod::METHOD_POST]),
                 ],
-            ]
+            ],
+            'autoExportRetry' => [
+                'prefilters' => [
+                    new Authentication(),
+                    new Csrf(),
+                    new HttpMethod([HttpMethod::METHOD_POST]),
+                ],
+            ],
         ];
     }
 
@@ -82,6 +120,84 @@ class AjaxHandler extends Controller
         return Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_CLEAR_CACHE_RESULT');
     }
 
+    /** Поиск города для списка "Города отправки" в настройках модуля (options.php,
+     * eslSenderCitiesField). Ответ API сужаем до того, что хранит Helpers\SenderCities.
+     * @param string $query
+     * @return array|null
+     */
+    public function searchSenderCityAction($query = '')
+    {
+        global $APPLICATION;
+        if ($APPLICATION->GetGroupRight(Config::MODULE_ID) < 'W') {
+            $this->addError(new \Bitrix\Main\Error('Access denied'));
+            return null;
+        }
+
+        $query = trim((string)$query);
+        if ($query === '') return [];
+
+        $response = Search::getCity($query);
+        $cities = [];
+        foreach (($response['data'] ?? []) as $city) {
+            if (empty($city['fias']) || empty($city['name'])) continue;
+            $cities[] = [
+                'fias' => $city['fias'],
+                'name' => $city['name'],
+                'region' => $city['region'] ?? '',
+                'type' => $city['type'] ?? '',
+            ];
+        }
+
+        return $cities;
+    }
+
+    /** Поиск города или региона для зоны склада ("Наличие на складах" в настройках модуля,
+     * options.php eslStockStoresField) - по местоположениям Битрикса.
+     * @param string $query
+     * @return array|null
+     */
+    public function searchStockLocationAction($query = '')
+    {
+        global $APPLICATION;
+        if ($APPLICATION->GetGroupRight(Config::MODULE_ID) < 'W') {
+            $this->addError(new \Bitrix\Main\Error('Access denied'));
+            return null;
+        }
+
+        $query = trim((string)$query);
+        if ($query === '' || mb_strlen($query) > 100) {
+            return [];
+        }
+
+        return \Eshoplogistic\Delivery\Helpers\StoreStock::searchLocations($query);
+    }
+
+    public function searchFreightAction(string $service, string $query = ''): ?array
+    {
+        global $APPLICATION;
+        if ($APPLICATION->GetGroupRight(Config::MODULE_ID) < 'W') {
+            $this->addError(new \Bitrix\Main\Error('Access denied'));
+            return null;
+        }
+        $query = trim($query);
+        if (!in_array($service, ['delline', 'baikal'], true) || $query === '' || mb_strlen($query) > 160) {
+            return [];
+        }
+
+        $response = (new Client('service/freighttypes'))->request('POST', ['name' => $query, 'service' => $service]);
+        if (!is_array($response['data'] ?? null)) {
+            $this->addError(new \Bitrix\Main\Error('Freight types are unavailable'));
+            return null;
+        }
+        $choices = [];
+        foreach ($response['data'] as $entry) {
+            if (isset($entry['code'], $entry['name'])) {
+                $choices[] = ['code' => (string)$entry['code'], 'name' => (string)$entry['name']];
+            }
+        }
+        return $choices;
+    }
+
     /** Getting PVZ list for sale.order.ajax component (popup)
      * @param string $profileId
      * @param string $locationCode
@@ -93,18 +209,18 @@ class AjaxHandler extends Controller
         $pvz = array();
         if(!$profileId || !$locationCode) return $pvz;
 
-        // Если передано текстовое поле — пробуем найти город.
+        // Если передано текстовое поле - пробуем найти город.
         // Если поле содержит полный адрес (например «Тверь, ул. Оснабрюкская, 36»),
         // извлекаем город из первой части до запятой.
         if ($isAddressName) {
             $resolved = LocationHandler::resolveCityFromText($locationCode);
             if (empty($resolved)) {
-                // Город не найден — если есть fallback (bitrix location code), используем его
+                // Город не найден - если есть fallback (bitrix location code), используем его
                 if ($fallbackLocationCode) {
                     $locationCode = $fallbackLocationCode;
                     $isAddressName = 0;
                 } else {
-                    // Город не найден и fallback отсутствует — возвращаем пустой массив
+                    // Город не найден и fallback отсутствует - возвращаем пустой массив
                     return [$pvz];
                 }
             } else {
@@ -120,6 +236,9 @@ class AjaxHandler extends Controller
 
         if($profile = $rsDelivery->fetch()) {
             $profileClass = self::getProfileClassByCode($profile['CODE']);
+        } else {
+            // Неизвестный/неактивный profileId - нет профиля, для которого искать ПВЗ.
+            return [$pvz];
         }
 
         $cacheKey = self::$cacheKey.'-'.$profileClass.'-'.$locationCode;
@@ -127,12 +246,14 @@ class AjaxHandler extends Controller
 
         if ($cache->initCache(self::$cacheTime, $cacheKey, self::$cacheDir)) {
             $vars = $cache->getVars();
-            return ($vars['pvz']);
+            return [$vars['pvz']];
         } elseif ($cache->startDataCache()) {
             $pvz = $profileClass::getPvzData($locationCode, $paymentId, (bool)$isAddressName);
 
             if ($pvz['success'] == true) {
                 $cache->endDataCache(array("pvz" => $pvz));
+            } else {
+                $cache->abortDataCache();
             }
         }
 
@@ -160,6 +281,21 @@ class AjaxHandler extends Controller
         ];
     }
 
+    /** Методы api.esplc.ru, которые виджет корзины (widgets/cart, см. componentorder.php::frameHtmlField)
+     * реально запрашивает через data-controller. widget/send (создание заявки у перевозчика) сюда
+     * сознательно не входит: заказ в режиме виджета оформляет Bitrix, виджет корзины submitOrder
+     * не вызывает, а анонимный прокси для создания заявок от имени сайта - это обход аутентификации
+     * (любые проверки Origin/сессии тут подконтрольны самому вызывающему).
+     */
+    private const WIDGET_ALLOWED_METHODS = [
+        'widget/client',
+        'widget/search',
+        'widget/calculation',
+        'widget/geo',
+        'widget/terminals',
+        'widget/distance',
+    ];
+
     public static function widgetDataAction()
     {
         $out    = [];
@@ -167,7 +303,17 @@ class AjaxHandler extends Controller
 
         $method = trim((string)$request->getPost('method'));
 
-        if (!empty($method) && strpos($method, 'widget/') !== 0) {
+        // Точный allowlist вместо шаблона widget/*: через CURLOPT_URL (ApiQuery) уходит только
+        // заранее известный путь API.
+        if (!empty($method) && !in_array($method, self::WIDGET_ALLOWED_METHODS, true)) {
+            \CEventLog::Add([
+                'SEVERITY' => \CEventLog::SEVERITY_SECURITY,
+                'AUDIT_TYPE_ID' => 'ESHOPLOGISTIC_WIDGET_METHOD_BLOCKED',
+                'MODULE_ID' => Config::MODULE_ID,
+                'ITEM_ID' => $request->getRemoteAddress() ?: 'unknown',
+                'DESCRIPTION' => 'widgetData blocked: method ' . mb_substr($method, 0, 100) . ' is not allowed',
+            ]);
+            http_response_code(403);
             echo Json::encode(['error' => 'Method is not allowed']);
             exit();
         }
@@ -178,30 +324,22 @@ class AjaxHandler extends Controller
             exit();
         }
 
-        if (!self::checkWidgetRateLimit($request)) {
-            http_response_code(429);
-            echo Json::encode(['error' => 'Too many requests']);
-            exit();
-        }
-
-        // widget/send places a real order, unlike the read-only methods sharing the general
-        // limit above, so it gets its own much tighter per-IP cap.
-        if ($method === 'widget/send' && !self::checkWidgetRateLimit($request, 10, 60, 'send')) {
-            http_response_code(429);
-            echo Json::encode(['error' => 'Too many requests']);
-            exit();
-        }
-
-        if ($method === 'widget/send' && !self::hasRecentWidgetCalculation()) {
+        if (!self::isIssuedWidgetKey($request)) {
             \CEventLog::Add([
                 'SEVERITY' => \CEventLog::SEVERITY_SECURITY,
-                'AUDIT_TYPE_ID' => 'ESHOPLOGISTIC_WIDGET_SEND_BLOCKED',
+                'AUDIT_TYPE_ID' => 'ESHOPLOGISTIC_WIDGET_KEY_BLOCKED',
                 'MODULE_ID' => Config::MODULE_ID,
                 'ITEM_ID' => $request->getRemoteAddress() ?: 'unknown',
-                'DESCRIPTION' => 'widget/send blocked: no valid widget/calculation marker in session',
+                'DESCRIPTION' => 'widgetData blocked: key does not match the widget key issued to this session',
             ]);
             http_response_code(403);
             echo Json::encode(['error' => 'Forbidden']);
+            exit();
+        }
+
+        if (!self::checkWidgetRateLimit($request)) {
+            http_response_code(429);
+            echo Json::encode(['error' => 'Too many requests']);
             exit();
         }
 
@@ -215,18 +353,44 @@ class AjaxHandler extends Controller
             if ( ! empty( $cache_data ) ) {
                 $out = $cache->getVars();
             } elseif($cache->startDataCache()) {
-                $raw = ( $method == 'widget/send' ) ? $request->getPost( 'raw' ) : '';
-
-                if ( $requestOut = self::ApiQuery( $method, $query_data, $raw ) ) {
+                if ( $requestOut = self::ApiQuery( $method, $query_data ) ) {
                     if ( ! empty( $requestOut ) && $requestOut['http_status'] == 200 ) {
                         $cache->endDataCache($requestOut);
+                    } else {
+                        $cache->abortDataCache();
                     }
                     $out = $requestOut;
+                } else {
+                    $cache->abortDataCache();
                 }
             }
+        }
 
-            if ($method === 'widget/calculation' && !empty($out)) {
-                self::markWidgetCalculationDone();
+        // Ключ виджета отклонён API - запоминаем (профили модуля скрываются на чекауте, см.
+        // Helpers\WidgetKey) и говорим об этом скрипту модуля: framev2-script.js один раз
+        // обновит форму заказа, чтобы пункт пропал сразу, без перезагрузки страницы.
+        // Ответу на запрос с параметрами посетителя не доверяем: запрос без ключа или с чужим
+        // суффиксом ключа API тоже отклонит, и любой посетитель мог бы скрыть доставку у всех.
+        // Поэтому отказ только запускает проверку сервером (WidgetKey::confirmRejected): ключ
+        // из настроек, без параметров запроса.
+        if ($method === 'widget/client' && is_array($out)) {
+            // Ключ, который модуль сам выдал виджету на этой странице (rememberIssuedWidgetKey),
+            // иначе ключ из настроек сайта
+            $widgetKey = \Eshoplogistic\Delivery\Helpers\WidgetKey::normalize(
+                (string)Application::getInstance()->getSession()->get(self::WIDGET_KEY_SESSION)
+            );
+            if ($widgetKey === '') {
+                $widgetKey = \Eshoplogistic\Delivery\Helpers\WidgetKey::getKey(defined('SITE_ID') ? SITE_ID : null);
+            }
+            if (\Eshoplogistic\Delivery\Helpers\WidgetKey::isRejectResponse($out)) {
+                if (\Eshoplogistic\Delivery\Helpers\WidgetKey::confirmRejected($widgetKey, function ($key) {
+                    return self::ApiQuery('widget/client', ['key' => $key]);
+                })) {
+                    $out['esl_widget_key_rejected'] = true;
+                }
+            } elseif (\Eshoplogistic\Delivery\Helpers\WidgetKey::isAcceptResponse($out)
+                && \Eshoplogistic\Delivery\Helpers\WidgetKey::normalize($request->getPost('key')) === $widgetKey) {
+                \Eshoplogistic\Delivery\Helpers\WidgetKey::markAccepted($widgetKey);
             }
         }
 
@@ -236,61 +400,50 @@ class AjaxHandler extends Controller
 
     }
 
-    /** Marks in the visitor's session that a widget/calculation call has completed, so that
-     * widget/send (which places a real delivery order) can require it — see hasRecentWidgetCalculation().
-     * Signed with Bitrix's own site key (TimeSigner) rather than a plain flag, so the marker
-     * can't be forged/extended by tampering with the stored session value directly, and expiry
-     * is enforced by the signature itself rather than a manually compared timestamp.
+    private const WIDGET_KEY_SESSION = 'esl_widget_key';
+
+    /** Запоминает в сессии ключ виджета, который сервер сам отдал в разметку чекаута
+     * (componentorder.php::frameHtmlField). widgetData проксирует только запросы с этим ключом -
+     * прокси нельзя использовать с произвольным чужим key.
+     * @param string $widgetKey
      */
-    private static function markWidgetCalculationDone(): void
+    public static function rememberIssuedWidgetKey(string $widgetKey): void
     {
-        $session = Application::getInstance()->getSession();
-        $signed = (new \Bitrix\Main\Security\Sign\TimeSigner())->sign(self::WIDGET_CALC_MARKER, '+' . self::WIDGET_CALC_TTL . ' seconds');
-        $session->set('esl_widget_calc_token', $signed);
+        Application::getInstance()->getSession()->set(self::WIDGET_KEY_SESSION, $widgetKey);
     }
 
-    private const WIDGET_CALC_MARKER = 'esl_widget_calc_ok';
-    // Real users calculate a price and send within the same short checkout flow; keeping this
-    // tight shrinks the window in which a self-issued marker (see hasRecentWidgetCalculation())
-    // stays usable.
-    private const WIDGET_CALC_TTL = 300;
-
-    /** widget/send creates a real order via the proxied API, so — since it can't be gated behind
-     * Bitrix Authentication/Csrf (the widget is used by anonymous storefront visitors, see
-     * isSameOriginRequest() below) — it's instead gated behind a prior widget/calculation having
-     * completed in the same session. A blind/direct POST to widget/send (curl, forged Origin) has
-     * no session with that marker and is rejected; the real widget always calculates before sending.
-     *
-     * This does NOT stop an anonymous scripted attacker who calls widget/calculation themselves
-     * first (a legitimately public, read-only method) to mint their own valid marker, then calls
-     * widget/send with it — that's not closable without either requiring login (breaks anonymous
-     * storefront checkout) or adding user-facing friction (CAPTCHA/challenge), neither of which is
-     * a pure server-side fix. This raises the bar against blind/single-request abuse and — combined
-     * with the tight per-IP rate limit on widget/send and the logging below — makes sustained abuse
-     * both harder to automate and visible in the event log; it is not a complete authentication.
+    /** Ключ из запроса (для widget/calculation виджет шлёт его как "<key>:<суффикс>") совпадает
+     * с ключом, выданным этой сессии. Запрос без key пропускается - API без ключа ничего не отдаст.
+     * @param Request $request
      * @return bool
      */
-    private static function hasRecentWidgetCalculation(): bool
+    private static function isIssuedWidgetKey($request): bool
     {
-        $session = Application::getInstance()->getSession();
-        if (!$session->has('esl_widget_calc_token')) {
+        $key = $request->getPost('key');
+        if ($key === null || $key === '') {
+            return true;
+        }
+        if (!is_string($key)) {
             return false;
         }
 
-        try {
-            $value = (new \Bitrix\Main\Security\Sign\TimeSigner())->unsign((string)$session->get('esl_widget_calc_token'));
-        } catch (\Bitrix\Main\Security\Sign\BadSignatureException $e) {
+        $issued = (string)Application::getInstance()->getSession()->get(self::WIDGET_KEY_SESSION);
+        if ($issued === '') {
             return false;
         }
 
-        return $value === self::WIDGET_CALC_MARKER;
+        return hash_equals($issued, explode(':', $key)[0]);
     }
 
-    /** widgetData has no Authentication/Csrf filters by design — it's called anonymously by the
-     * api.esplc.ru widget script embedded on storefront pages, which doesn't carry a bitrix_sessid.
-     * Origin/Referer is the only available defense against direct cross-site calls to this proxy.
-     * Requests without either header (e.g. forged via curl) are rejected rather than allowed through,
-     * since a real browser call to this same-origin endpoint always carries at least one of them.
+    /** widgetData has no Authentication filter (it's called anonymously by the api.esplc.ru
+     * widget script embedded on storefront pages) but does have Csrf (see configureActions() -
+     * componentorder.php embeds bitrix_sessid() as a query param in the data-controller URL the
+     * widget is given, so check_bitrix_sessid() finds it merged into the request regardless of
+     * what the vendor script's own POST body contains). Origin/Referer below is additional
+     * defense against direct cross-site calls to this proxy from a page carrying a stolen/replayed
+     * sessid. Requests without either header (e.g. forged via curl) are rejected rather than
+     * allowed through, since a real browser call to this same-origin endpoint always carries at
+     * least one of them.
      * @param Request $request
      * @return bool
      */
@@ -439,7 +592,7 @@ class AjaxHandler extends Controller
 
     /** Форма выгрузки заказа не задаёт checkbox'ам атрибут value, поэтому браузер шлёт для
      * отмеченных полей литеральную строку "on" (как и в МС). В МС это нормализуется на клиенте
-     * (assets/js/script.js: serializeForm(), val === 'on' ? '1' : val) перед отправкой — у нас
+     * (assets/js/script.js: serializeForm(), val === 'on' ? '1' : val) перед отправкой - у нас
      * форма отправляется через raw FormData без такой нормализации, поэтому делаем то же самое
      * здесь, один раз для всего запроса, чтобы "on" не улетал в API как есть (order[costly],
      * order[packing], lift, complement[...] и т.д.).
@@ -480,7 +633,7 @@ class AjaxHandler extends Controller
         if (isset($result['errors'])) {
             // http_status_message описывает HTTP-статус САМОГО запроса к API, а не бизнес-
             // результат: часть ошибок (например неподтверждённый трек-номер СДЭК, см.
-            // params_delivery_init) — это наше решение считать выгрузку неуспешной при
+            // params_delivery_init) - это наше решение считать выгрузку неуспешной при
             // формально успешном (200/"OK") ответе API. Показывать в этом случае "OK" как
             // заголовок ошибки было бы противоречиво, поэтому передаём его фронту только
             // когда сам HTTP-статус запроса действительно означает сбой.
@@ -495,4 +648,24 @@ class AjaxHandler extends Controller
         return ['success' => true, 'message' => $result['http_status_message'] ?? 'OK'];
     }
 
+    /** "Повторить автовыгрузку" в блоке "Выгрузка в ТК" заказа (Unloading::orderInfoBlockShow)
+     * @param int $orderId
+     * @return array|null
+     */
+    public function autoExportRetryAction($orderId = 0)
+    {
+        global $APPLICATION;
+
+        if ($APPLICATION->GetGroupRight('sale') !== 'W') {
+            $this->addError(new \Bitrix\Main\Error('Access denied'));
+            return null;
+        }
+        $orderId = (int)$orderId;
+        if ($orderId <= 0 || !\Bitrix\Sale\Order::load($orderId)) {
+            $this->addError(new \Bitrix\Main\Error('Bad request'));
+            return null;
+        }
+
+        return ['success' => \Eshoplogistic\Delivery\Agent\AutoExportHandler::enqueue($orderId, true)];
+    }
 }

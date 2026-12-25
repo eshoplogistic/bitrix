@@ -76,12 +76,18 @@ class VozovozTerminal extends Sale\Delivery\Services\Base
 
     public function isCompatible(Sale\Shipment $shipment)
     {
-        return true;
+        return Helpers\StoreStock::isShipmentAvailable($shipment)
+            && Helpers\WidgetKey::isShipmentAvailable($shipment);
+    }
+
+    protected function getConfigStructure()
+    {
+        return Helpers\SenderCities::getConfigStructure($this->config);
     }
 
     public function calculate(Sale\Shipment $shipment = null, $extraServices = array())
     {
-        $result = Helpers\CalculateHandler::getDefaultCalculateDelivery($shipment, self::$service, self::$type);
+        $result = Helpers\CalculateHandler::getDefaultCalculateDelivery($shipment, self::$service, self::$type, $this->getConfigValues());
         return $result;
     }
 

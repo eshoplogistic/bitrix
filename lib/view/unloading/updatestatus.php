@@ -25,8 +25,20 @@ if ($ID <= 0) {
     die('Bad request');
 }
 
+// Страница меняет статус заказа (updateStatusById) - без sessid её можно было бы вызвать
+// чужой ссылкой (CSRF). sessid добавляется в content_url при построении меню
+// (Unloading::OrderDetailAdminContextMenuShow).
+if (!check_bitrix_sessid()) {
+    die('Access denied');
+}
+
 $unloading = new Unloading();
 $status = $unloading->infoOrder($ID);
+// Заявка ждала подтверждения ТК (ПЭК) - подтверждение пришло, снимаем флаг и сохраняем номер/статус.
+if (is_array($status['data'] ?? null) && Unloading::isExportConfirmed($status['data']) && $unloading->getPendingConfirmation($ID)) {
+    $unloading->clearPendingConfirmation($ID);
+    $unloading->saveStatusAnswer($ID, $status['data']);
+}
 
 if (isset($status['success']) && $status['success'] === false) {
     $type = 'error';
