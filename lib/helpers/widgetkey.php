@@ -45,6 +45,26 @@ class WidgetKey
         return trim((string)Option::get(Config::MODULE_ID, 'widget_key', '', $siteId ?: false));
     }
 
+    /** Ключ для запроса сервером - в том же виде, что шлёт виджет: "<ключ>:md5(<ключ><хост>)"
+     * (SDK виджета: createHash([key, location.host])). Голый ключ API отклоняет (422 errors.key)
+     * и для рабочего ключа; с суффиксом неверный ключ получает 403 «Доступ запрещён» (проверено
+     * 2026-12-28), поэтому отказом считается isRejectResponse().
+     * @param string $key
+     * @return string
+     */
+    public static function signed(string $key): string
+    {
+        $key = trim($key);
+        if ($key === '') {
+            return '';
+        }
+        $host = (string)\Bitrix\Main\Context::getCurrent()->getServer()->getHttpHost();
+        if ($host === '') {
+            $host = (string)Option::get('main', 'server_name', '');
+        }
+        return $key . ':' . md5($key . $host);
+    }
+
     /** Ключ из запроса виджета: для widget/calculation он приходит как "<ключ>:<суффикс>"
      * @param mixed $key
      * @return string
@@ -76,9 +96,9 @@ class WidgetKey
     }
 
     /** Проверка ключа сервером после отказа API на запрос виджета. Сервер сам отправляет
-     * widget/client только с ключом из настроек (без суффикса и параметров посетителя), и
-     * отметка ставится, только если API ответил 422 errors.key («Ключ отсутствует или указан
-     * не верно») - такой ответ на настоящий ключ посетитель вызвать не может.
+     * widget/client только с ключом из настроек (с суффиксом, как виджет - signed(), без
+     * параметров посетителя), и отметка ставится, только если API отклонил ключ
+     * (isRejectResponse) - такой ответ на настоящий ключ посетитель вызвать не может.
      * Не чаще раза в VERIFY_INTERVAL секунд на ключ и не во время действующей отметки.
      * @param string $key ключ из настроек (или выданный модулем на странице)
      * @param callable $query function(string $key): ответ API widget/client
@@ -101,8 +121,12 @@ class WidgetKey
             $cache->endDataCache(time());
         }
 
-        $response = $query($key);
-        if (!self::isKeyErrorResponse($response)) {
+        try {
+            $response = $query(self::signed($key));
+        } catch (\Throwable $e) {
+            $response = null;
+        }
+        if (!self::isRejectResponse($response)) {
             return false;
         }
         self::markRejected($key, 'server');
@@ -127,6 +151,38 @@ class WidgetKey
     public static function isAcceptResponse($response): bool
     {
         return is_array($response) && (int)($response['http_status'] ?? 0) === 200 && !empty($response['data']);
+    }
+
+    /** Проверка ключа при сохранении настроек: сервер отправляет widget/client с этим ключом.
+     * отказ API (isRejectResponse) - ключ отклонён (отметка, как при отказе на оформлении заказа),
+     * 200 с данными - принят (отметка снимается). Другой ответ (нет связи, другая ошибка)
+     * ключ не помечает.
+     * @param string $key сохранённый ключ
+     * @param callable $query function(string $key): ответ API widget/client
+     * @return string accepted | rejected | unknown | empty
+     */
+    public static function checkOnSave(string $key, callable $query): string
+    {
+        $key = trim($key);
+        if ($key === '') {
+            return 'empty';
+        }
+        // Пустой или не-JSON ответ (API недоступен): ApiQuery бросает исключение Json::decode -
+        // сохранение настроек из-за проверки ключа прерываться не должно.
+        try {
+            $response = $query(self::signed($key));
+        } catch (\Throwable $e) {
+            $response = null;
+        }
+        if (self::isRejectResponse($response)) {
+            self::markRejected($key, 'settings');
+            return 'rejected';
+        }
+        if (self::isAcceptResponse($response)) {
+            self::markAccepted($key);
+            return 'accepted';
+        }
+        return 'unknown';
     }
 
     /** Время последнего отказа API по ключу (0 - отказа не было)
@@ -176,7 +232,7 @@ class WidgetKey
             'MODULE_ID' => Config::MODULE_ID,
             'ITEM_ID' => '***' . mb_substr($key, -4),
             'DESCRIPTION' => 'widget/client: key rejected by API, eShopLogistic delivery is hidden at checkout for '
-                . self::REJECT_TTL . ' s (checked by ' . ($source === 'server' ? 'server' : 'request') . ')',
+                . self::REJECT_TTL . ' s (checked by ' . (in_array($source, ['server', 'settings'], true) ? $source : 'request') . ')',
         ]);
         return true;
     }

@@ -204,6 +204,93 @@ function eslWidgetKeyWarning(array $siteList): ?array
         . implode('<br>', array_map('htmlspecialcharsbx', $lines)) . '</div>');
 }
 
+/** Ключи виджета: '' => общий ключ модуля, SITE_ID => собственный ключ сайта (если задан)
+ * @param array $siteList [SITE_ID => название]
+ * @param string $moduleId
+ * @return array
+ */
+function eslWidgetKeysBySite(array $siteList, string $moduleId): array
+{
+    $keys = array('' => trim((string)Option::getRealValue($moduleId, 'widget_key', '')));
+    if (count($siteList) > 1) {
+        foreach (array_keys($siteList) as $siteId) {
+            $value = trim((string)Option::getRealValue($moduleId, 'widget_key', $siteId));
+            if ($value !== '') {
+                $keys[(string)$siteId] = $value;
+            }
+        }
+    }
+    return $keys;
+}
+
+/** Проверка ключей виджета в API после сохранения настроек (1 запрос widget/client на ключ).
+ * Проверяется ключ, который изменился, и ключ, который сейчас помечен отклонённым (чтобы
+ * отметка снялась сразу, когда ключ снова рабочий). Результат показывается после редиректа
+ * (eslShowWidgetKeyCheck), отказ помечается так же, как отказ на оформлении заказа.
+ * @param array $before eslWidgetKeysBySite до сохранения
+ * @param array $after eslWidgetKeysBySite после сохранения
+ * @param array $siteList [SITE_ID => название]
+ */
+function eslCheckWidgetKeysOnSave(array $before, array $after, array $siteList): void
+{
+    $sitesByKey = array();
+    foreach ($after as $siteId => $key) {
+        if ($key === '') {
+            continue;
+        }
+        $changed = !array_key_exists($siteId, $before) || $before[$siteId] !== $key;
+        if (!$changed && \Eshoplogistic\Delivery\Helpers\WidgetKey::rejectedAt($key) === 0) {
+            continue;
+        }
+        $sitesByKey[$key][] = $siteId === '' ? '' : (string)($siteList[$siteId] ?? $siteId);
+    }
+    $results = array();
+    foreach ($sitesByKey as $key => $sites) {
+        $state = \Eshoplogistic\Delivery\Helpers\WidgetKey::checkOnSave((string)$key, function ($k) {
+            return \Eshoplogistic\Delivery\Controller\AjaxHandler::ApiQuery('widget/client', ['key' => $k]);
+        });
+        $results[] = array(
+            'key' => '***' . mb_substr((string)$key, -4),
+            'sites' => count($sitesByKey) > 1 ? array_values(array_filter($sites)) : array(),
+            'state' => $state,
+        );
+    }
+    if ($results) {
+        \Bitrix\Main\Application::getInstance()->getSession()->set('esl_widget_key_check', $results);
+    }
+}
+
+/** Сообщения о проверке ключей виджета после сохранения настроек (показываются один раз) */
+function eslShowWidgetKeyCheck(): void
+{
+    $session = \Bitrix\Main\Application::getInstance()->getSession();
+    $results = $session->get('esl_widget_key_check');
+    $session->remove('esl_widget_key_check');
+    if (!is_array($results)) {
+        return;
+    }
+    $codes = array(
+        'accepted' => 'ESHOP_LOGISTIC_OPTIONS_WIDGET_KEY_CHECK_OK',
+        'rejected' => 'ESHOP_LOGISTIC_OPTIONS_WIDGET_KEY_CHECK_REJECTED',
+        'unknown' => 'ESHOP_LOGISTIC_OPTIONS_WIDGET_KEY_CHECK_UNKNOWN',
+    );
+    foreach ($results as $result) {
+        $state = (string)($result['state'] ?? '');
+        if (!isset($codes[$state])) {
+            continue;
+        }
+        $sites = !empty($result['sites'])
+            ? Loc::getMessage('ESHOP_LOGISTIC_OPTIONS_WIDGET_KEY_WARN_SITES', array('#SITES#' => implode(', ', (array)$result['sites'])))
+            : '';
+        $text = Loc::getMessage($codes[$state], array('#KEY#' => (string)($result['key'] ?? ''), '#SITE#' => $sites));
+        if ($state === 'rejected') {
+            CAdminMessage::ShowMessage(array('MESSAGE' => $text, 'TYPE' => 'ERROR'));
+        } else {
+            CAdminMessage::ShowNote($text);
+        }
+    }
+}
+
 function eslSettingsToolbar(bool $withCache = false): string
 {
     $html = '<div class="esl-toolbar" data-esl-toolbar>';
@@ -1397,6 +1484,10 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 
 		$autoExportWasEnabled = AutoExportHandler::isEnabled();
 
+		// Ключи виджета до сохранения: после сохранения в API проверяются только изменённые
+		// (и помеченные отклонёнными) - см. eslCheckWidgetKeysOnSave.
+		$widgetKeysBefore = eslWidgetKeysBySite($siteList, $module_id);
+
 		foreach($aTabs as $aTab){
 			foreach(($aTab["OPTIONS"] ?? array()) as $arOption){
 				if(!is_array($arOption) || isset($arOption["note"])){
@@ -1458,11 +1549,14 @@ if ($LOG_ELEMUPD_RIGHT>="R") :
 			}
 		}
 
+		eslCheckWidgetKeysOnSave($widgetKeysBefore, eslWidgetKeysBySite($siteList, $module_id), $siteList);
+
 		LocalRedirect($APPLICATION->GetCurPage()."?mid=".urlencode($module_id)."&lang=".urlencode(LANG)."&".$tabControl->ActiveTabParam()."&esl_saved=Y");
 	}
 
 	if ($request->get('esl_saved') === 'Y') {
 		CAdminMessage::ShowNote(Loc::getMessage("ESHOP_LOGISTIC_OPTIONS_SAVED"));
+		eslShowWidgetKeyCheck();
 		// Убираем флаг из адреса, чтобы сообщение не появлялось снова при обновлении страницы.
 		?><script>if (window.history && history.replaceState) { history.replaceState(null, '', location.href.replace(/([?&])esl_saved=Y(&|$)/, function (m, p1, p2) { return p2 ? p1 : ''; })); }</script><?
 	}
