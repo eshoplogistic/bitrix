@@ -872,6 +872,21 @@ class ComponentOrder
 		}
 	}
 
+	/** Очистка описания службы доставки - та же, что в sale.order.ajax (sanitize), т.к. в режиме
+	 * виджета описание берётся напрямую из таблицы служб, минуя компонент.
+	 */
+	private static function sanitizeDescription(string $html): string
+	{
+		if (trim($html) === '') {
+			return '';
+		}
+
+		$sanitizer = new \CBXSanitizer();
+		$sanitizer->setLevel(\CBXSanitizer::SECURE_LEVEL_LOW);
+
+		return trim($sanitizer->sanitizeHtml($html));
+	}
+
 	private static function orderDeliveryBuildListFrame($arResult, $arUserResult)
 	{
 
@@ -1106,7 +1121,13 @@ class ComponentOrder
             return $arResult['DELIVERY'];
         }
 
+		// Описание из админки: пока служба в виджете не выбрана - текст самой службы доставки,
+		// после выбора - текст профиля выбранной ТК. Блок отдельный: содержимое
+		// .eslog-deliverey-desc скрипт виджета перезаписывает ("Всего доступно ...").
+		$ownDescription = self::sanitizeDescription((string)($selectedElement['DESCRIPTION'] ?? ''));
+
 		$deliveryResult['DESCRIPTION'] =
+			($ownDescription !== '' ? '<div class="eslog-delivery-own-desc">' . $ownDescription . '</div>' : '') .
 			'<div class="eslog-deliverey-desc">' . $descriptionTerminal . '</div>' .
 			'<div class="eslog-deliverey-desc-lk">' . $calcDesc . '</div>' .
 			($invalidEslService
